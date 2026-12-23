@@ -746,3 +746,26 @@ Use current official documentation rather than relying on stale copied commands:
 These links are references, not blanket authorization to create accounts, grant permissions, enable paid features or deploy.
 
 **Precedence:** This 2026-12-22 architecture update and the revised Sections 3, 4, 6, 8, 13, 14, 17 and 20 supersede conflicting older instructions in this file. The business scope, data integrity, AI safety, testing, UAT and production approval requirements remain in force.
+
+
+---
+
+## 22. Architecture Update — Public Guest Ordering/Booking + Admin-Only Pre-Created Login (2026-12-23)
+
+This owner-directed update supersedes Sections 6.1, 6.3, 17 (Phase 2), and 21 where they previously required customer signup/login or Google OAuth.
+
+### 22.1 Confirmed access model
+
+1. **Public customers (no login required):**
+   - Browse products, categories, services, availability, and approved policies freely.
+   - Submit **orders**, **mobile/laptop repair bookings**, and **CCTV installation / quotation requests** as guests.
+   - **Mandatory review & confirm step before submission:** every order/booking/quotation requires an explicit confirmation screen showing items/service details, contact info, address/notes, disclaimer/total, and user confirmation before creating the record.
+   - Server enforces validation, rate limits, idempotency keys, and safe ticket/order tracking (reference number + contact verification / private tracking token — never public sequential lookup!).
+2. **Admin & Staff users ONLY login (pre-created, no public signup, no Google OAuth):**
+   - **No public signup**, **no Google OAuth**, **no Phone OTP**.
+   - Public signups are **disabled** in Supabase Auth (`Allow new users to sign up = OFF`).
+   - Admin/Staff accounts are **pre-created** in Supabase Auth by the owner/existing admin and mapped to `ADMIN` / `STAFF` rows in application PostgreSQL tables (deny by default; never trust `user_metadata`).
+   - Login route: **`/admin/login`** (email + password only).
+   - **Session expiration:** short Supabase JWT expiry + frontend idle-timeout auto sign-out (30 min inactivity default) + immediate session clearing and redirect to `/admin/login?reason=session_expired` on expiry or API `401`.
+   - Password reset remains available only for pre-created admin accounts with generic non-enumerating responses.
+   - Backend FastAPI continues to cryptographically verify Supabase JWT/JWKS, enforce `ADMIN`/`STAFF` RBAC from PostgreSQL, check `is_active`, and audit every admin/staff mutation.

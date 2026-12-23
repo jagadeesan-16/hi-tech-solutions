@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { LogOut, Menu, User } from 'lucide-react'
+import { LogOut, Menu, Shield } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/auth-context'
 import { BrandLogo } from './BrandLogo'
@@ -58,30 +58,23 @@ export function SiteHeader() {
           {user ? (
             <>
               <Link
-                to="/account"
+                to="/admin"
                 className="hidden items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
               >
-                <User className="size-4" aria-hidden="true" />
-                <span>Account</span>
+                <Shield className="size-4 text-primary" aria-hidden="true" />
+                <span>Admin</span>
               </Link>
               <Button
                 variant="ghost"
                 size="sm"
                 className="hidden md:inline-flex"
-                onClick={() => void signOut()}
+                onClick={() => void signOut('manual')}
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 <span>Sign out</span>
               </Button>
             </>
-          ) : (
-            <Link
-              to="/login"
-              className="hidden rounded-md border border-border px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
-            >
-              Sign in
-            </Link>
-          )}
+          ) : null}
 
           <Link
             to="/book-service"
@@ -127,37 +120,29 @@ export function SiteHeader() {
                     {item.label}
                   </NavLink>
                 ))}
-                <div className="mt-3 border-t border-border pt-3">
-                  {user ? (
+                {user ? (
+                  <div className="mt-3 border-t border-border pt-3">
                     <div className="flex flex-col gap-1">
                       <NavLink
-                        to="/account"
+                        to="/admin"
                         onClick={() => setOpen(false)}
                         className="rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
                       >
-                        My Account
+                        Admin Console
                       </NavLink>
                       <button
                         type="button"
                         onClick={() => {
                           setOpen(false)
-                          void signOut()
+                          void signOut('manual')
                         }}
                         className="rounded-md px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
                         Sign out
                       </button>
                     </div>
-                  ) : (
-                    <NavLink
-                      to="/login"
-                      onClick={() => setOpen(false)}
-                      className="block rounded-md bg-primary px-3 py-2.5 text-center text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                    >
-                      Sign in
-                    </NavLink>
-                  )}
-                </div>
+                  </div>
+                ) : null}
               </nav>
             </SheetContent>
           </Sheet>

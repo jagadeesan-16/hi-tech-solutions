@@ -37,9 +37,9 @@ export function ForgotPasswordPage() {
     <section className="mx-auto max-w-md px-4 py-12 sm:py-16">
       <Card>
         <CardHeader>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Reset password</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Reset admin password</h1>
           <CardDescription>
-            Enter your account email and we will send a password recovery link.
+            Enter your pre-created admin email and we will send a password recovery link.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -50,10 +50,10 @@ export function ForgotPasswordPage() {
                 <p>If an account exists for this email, a password reset link has been sent.</p>
               </div>
               <Link
-                to="/login"
+                to="/admin/login"
                 className="inline-flex h-10 w-full items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
               >
-                Back to sign in
+                Back to admin sign in
               </Link>
             </div>
           ) : (

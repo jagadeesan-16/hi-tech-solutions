@@ -50,10 +50,10 @@ export function ResetPasswordPage() {
                 <p>Your password has been updated successfully.</p>
               </div>
               <Link
-                to="/account"
+                to="/admin"
                 className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
-                Go to account
+                Go to admin console
               </Link>
             </div>
           ) : isLoading ? (
@@ -67,7 +67,7 @@ export function ResetPasswordPage() {
                 reset link to continue.
               </p>
               <Link
-                to="/forgot-password"
+                to="/admin/forgot-password"
                 className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
                 Request new link

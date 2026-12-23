@@ -1,78 +1,62 @@
 import { describe, expect, it } from 'vitest'
 import {
+  adminLoginSchema,
   forgotPasswordSchema,
-  loginSchema,
   resetPasswordSchema,
-  sanitizeNextPath,
-  signupSchema,
+  sanitizeAdminNextPath,
   toSafeAuthErrorMessage,
 } from './auth-validation'
 
-describe('sanitizeNextPath', () => {
-  it('allows safe relative paths', () => {
-    expect(sanitizeNextPath('/account')).toBe('/account')
-    expect(sanitizeNextPath('/shop/usb-c-cable?page=2')).toBe('/shop/usb-c-cable?page=2')
+describe('sanitizeAdminNextPath', () => {
+  it('allows safe same-origin admin paths', () => {
+    expect(sanitizeAdminNextPath('/admin')).toBe('/admin')
+    expect(sanitizeAdminNextPath('/admin/products')).toBe('/admin/products')
   })
 
-  it('rejects open redirects and falls back safely', () => {
-    expect(sanitizeNextPath('https://evil.example/phish')).toBe('/account')
-    expect(sanitizeNextPath('//evil.example/phish')).toBe('/account')
-    expect(sanitizeNextPath('/\\evil.example')).toBe('/account')
-    expect(sanitizeNextPath('javascript:alert(1)')).toBe('/account')
-    expect(sanitizeNextPath(null)).toBe('/account')
+  it('rejects non-admin paths, login loops, and open redirects', () => {
+    expect(sanitizeAdminNextPath('https://evil.example/admin')).toBe('/admin')
+    expect(sanitizeAdminNextPath('//evil.example')).toBe('/admin')
+    expect(sanitizeAdminNextPath('/shop')).toBe('/admin')
+    expect(sanitizeAdminNextPath('/admin/login')).toBe('/admin')
+    expect(sanitizeAdminNextPath('/admin/login?reason=session_expired')).toBe('/admin')
+    expect(sanitizeAdminNextPath(null)).toBe('/admin')
   })
 })
 
-describe('auth validation schemas', () => {
-  it('validates login input', () => {
-    expect(loginSchema.safeParse({ email: 'user@example.com', password: 'secret' }).success).toBe(true)
-    expect(loginSchema.safeParse({ email: 'bad', password: '' }).success).toBe(false)
-  })
-
-  it('rejects mismatched signup passwords and short passwords', () => {
+describe('admin auth validation schemas', () => {
+  it('validates admin login input', () => {
     expect(
-      signupSchema.safeParse({
-        fullName: 'Test User',
-        email: 'user@example.com',
-        password: 'strongpassword',
-        confirmPassword: 'differentpassword',
-      }).success
-    ).toBe(false)
-
-    expect(
-      signupSchema.safeParse({
-        fullName: 'Test User',
-        email: 'user@example.com',
-        password: 'short',
-        confirmPassword: 'short',
-      }).success
-    ).toBe(false)
-
-    expect(
-      signupSchema.safeParse({
-        fullName: 'Test User',
-        email: 'user@example.com',
-        password: 'strongpassword',
-        confirmPassword: 'strongpassword',
-      }).success
+      adminLoginSchema.safeParse({ email: 'admin@example.com', password: 'secret' }).success
     ).toBe(true)
+    expect(adminLoginSchema.safeParse({ email: 'bad', password: '' }).success).toBe(false)
   })
 
   it('validates forgot and reset password schemas', () => {
-    expect(forgotPasswordSchema.safeParse({ email: 'user@example.com' }).success).toBe(true)
+    expect(forgotPasswordSchema.safeParse({ email: 'admin@example.com' }).success).toBe(true)
     expect(forgotPasswordSchema.safeParse({ email: 'not-email' }).success).toBe(false)
-    expect(resetPasswordSchema.safeParse({ password: 'newpassword1', confirmPassword: 'newpassword1' }).success).toBe(true)
-    expect(resetPasswordSchema.safeParse({ password: 'newpassword1', confirmPassword: 'mismatch' }).success).toBe(false)
+    expect(
+      resetPasswordSchema.safeParse({
+        password: 'newpassword1',
+        confirmPassword: 'newpassword1',
+      }).success
+    ).toBe(true)
+    expect(
+      resetPasswordSchema.safeParse({
+        password: 'newpassword1',
+        confirmPassword: 'mismatch',
+      }).success
+    ).toBe(false)
   })
 })
 
 describe('toSafeAuthErrorMessage', () => {
   it('maps known Supabase errors safely without exposing internals', () => {
-    expect(toSafeAuthErrorMessage('Invalid login credentials')).toMatch(/incorrect email or password/i)
-    expect(toSafeAuthErrorMessage('Email not confirmed')).toMatch(/verify your email/i)
-    expect(toSafeAuthErrorMessage('Provider is not enabled')).toMatch(/google sign-in is not enabled/i)
+    expect(toSafeAuthErrorMessage('Invalid login credentials')).toMatch(
+      /incorrect email or password/i
+    )
+    expect(toSafeAuthErrorMessage('Too many requests')).toMatch(/too many attempts/i)
     expect(toSafeAuthErrorMessage('SELECT * FROM auth.users failed')).toBe(
-      'Authentication could not be completed. Please try again.'
+      'Sign-in could not be completed. Please try again.'
     )
   })
 })

@@ -4,7 +4,6 @@ import { createContext, useContext } from 'react'
 export interface AuthActionResult {
   ok: boolean
   error?: string
-  needsEmailVerification?: boolean
 }
 
 export interface AuthContextValue {
@@ -13,16 +12,14 @@ export interface AuthContextValue {
   session: Session | null
   user: User | null
   isRecoverySession: boolean
+  sessionExpired: boolean
+  idleTimeoutMinutes: number
+  lastActivityAt: number
   signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>
-  signUpWithEmail: (
-    fullName: string,
-    email: string,
-    password: string
-  ) => Promise<AuthActionResult>
-  signInWithGoogle: (nextPath?: string) => Promise<AuthActionResult>
   requestPasswordReset: (email: string) => Promise<AuthActionResult>
   updatePassword: (newPassword: string) => Promise<AuthActionResult>
-  signOut: () => Promise<AuthActionResult>
+  signOut: (reason?: 'manual' | 'expired') => Promise<AuthActionResult>
+  clearExpiredFlag: () => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

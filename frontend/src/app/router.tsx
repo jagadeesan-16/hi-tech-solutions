@@ -1,12 +1,10 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { MainLayout } from '@/components/layout/MainLayout'
-import { AccountPage } from '@/features/auth/AccountPage'
-import { AuthCallbackPage } from '@/features/auth/AuthCallbackPage'
+import { AdminDashboardPage } from '@/features/auth/AdminDashboardPage'
+import { AdminLoginPage } from '@/features/auth/AdminLoginPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
-import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
-import { SignupPage } from '@/features/auth/SignupPage'
 import { CatalogPlaceholderPage } from '@/routes/CatalogPlaceholderPage'
 import { HomePage } from '@/routes/HomePage'
 import { InfoPage, NotFoundPage } from '@/routes/InfoPage'
@@ -26,9 +24,9 @@ export const router = createBrowserRouter([
         path: '/book-service',
         element: (
           <InfoPage
-            badge="Phase 5 — Service Booking"
+            badge="Phase 5 — Guest Service Booking"
             title="Book a mobile or laptop repair"
-            description="Online repair booking with ticket tracking and notifications is scheduled for Phase 5 once authentication and the hosted database are connected. No repair price or turnaround is quoted before inspection."
+            description="Submit repair requests directly with no login required — every request includes a mandatory Review & Confirm step before submission and a reference ticket number. No repair price or turnaround is quoted before inspection."
           />
         ),
       },
@@ -36,9 +34,9 @@ export const router = createBrowserRouter([
         path: '/request-quotation',
         element: (
           <InfoPage
-            badge="Phase 5 — CCTV Quotations"
+            badge="Phase 5 — Guest CCTV Quotations"
             title="Request a CCTV quotation"
-            description="CCTV site inquiry, review, and formal quotation acceptance will connect directly to the backend API in Phase 5."
+            description="Submit CCTV site inquiries directly with no account needed, confirm your details before submitting, and track via your quotation reference."
           />
         ),
       },
@@ -92,16 +90,14 @@ export const router = createBrowserRouter([
           />
         ),
       },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/signup', element: <SignupPage /> },
-      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/admin/login', element: <AdminLoginPage /> },
+      { path: '/admin/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
-      { path: '/auth/callback', element: <AuthCallbackPage /> },
       {
-        path: '/account',
+        path: '/admin',
         element: (
           <ProtectedRoute>
-            <AccountPage />
+            <AdminDashboardPage />
           </ProtectedRoute>
         ),
       },

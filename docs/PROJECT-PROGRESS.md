@@ -5,13 +5,21 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 2 — Supabase Auth React UX & Client Integration** — code complete & verified locally; awaiting owner configuration of Google Cloud OAuth web client and Supabase Auth URL allowlist ([PHASE-2-GOOGLE-AUTH-SETUP.md](./PHASE-2-GOOGLE-AUTH-SETUP.md)) for live Google/email E2E testing.
-- **Next Incomplete Phase:** **Phase 3 — FastAPI JWT/JWKS Verification Endpoint (`GET /api/v1/auth/me`), `profiles`, `CUSTOMER`/`STAFF`/`ADMIN` RBAC, Ownership Guards & Audit Log**.
-- **Previous Phase Completed:** **Phase 1** (Supabase PostgreSQL `17.12` connected over TLS).
+- **Last Completed Phase:** **Phase 2 — Admin-Only Pre-Created Supabase Auth with Session Expiry** — code complete & verified locally; **no Google OAuth, no customer signup, no Phone OTP**. Public customers browse and place confirmed guest orders/bookings without login.
+- **Next Incomplete Phase:** **Phase 3 — FastAPI JWT/JWKS Verification (`GET /api/v1/auth/me`), `profiles`/`user_roles` (`ADMIN`/`STAFF`), Strict Admin RBAC & `audit_logs`**.
+- **Owner Action for Live Admin Login:** Disable public signups in Supabase Dashboard & pre-create your admin user ([PHASE-2-ADMIN-AUTH-SETUP.md](./PHASE-2-ADMIN-AUTH-SETUP.md)).
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Architecture Pivot: Public Guest Ordering/Booking + Admin-Only Login with Session Expiry
+- Updated master instructions (§22) and `docs/DECISIONS.md` (`DEC-012`) to reflect owner's new model: public customers browse, check, confirm, and submit orders/repairs/CCTV requests without accounts; only pre-created `ADMIN`/`STAFF` accounts log in at `/admin/login`.
+- Removed public `/signup`, `/login`, `/auth/callback`, `/account`, `GoogleSignInButton`, and Google OAuth checklist.
+- Implemented `/admin/login`, `/admin/forgot-password`, `/reset-password`, and protected `/admin` dashboard shell.
+- Added 30-minute idle session timeout + JWT expiry guard in `AuthProvider.tsx` with automatic sign-out and `session_expired` banner on `/admin/login`.
+- Kept public header clean (no Sign in clutter); added subtle `Admin Login` link in footer.
+- Replaced Google checklist with `docs/PHASE-2-ADMIN-AUTH-SETUP.md` and updated tests (`AdminLoginPage.test.tsx`, `auth-validation.test.ts`).
 
 ### 2026-12-23 — Phase 2 Auth UX & Supabase JS Integration
 - Installed `@supabase/supabase-js` in `frontend/` (0 vulnerabilities).

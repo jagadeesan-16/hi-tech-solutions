@@ -8,7 +8,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, sessionExpired } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
@@ -21,7 +21,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (!user) {
     const next = encodeURIComponent(`${location.pathname}${location.search}`)
-    return <Navigate to={`/login?next=${next}`} replace />
+    const reasonParam = sessionExpired ? '&reason=session_expired' : ''
+    return <Navigate to={`/admin/login?next=${next}${reasonParam}`} replace />
   }
 
   return <>{children}</>

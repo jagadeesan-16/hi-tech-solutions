@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { Clock, Loader2, Shield } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -7,29 +7,35 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useAuth } from './auth-context'
-import { loginSchema, sanitizeNextPath, type LoginFormValues } from './auth-validation'
-import { GoogleSignInButton } from './GoogleSignInButton'
+import {
+  adminLoginSchema,
+  sanitizeAdminNextPath,
+  type AdminLoginFormValues,
+} from './auth-validation'
 
-export function LoginPage() {
-  const { signInWithPassword, signInWithGoogle, isConfigured } = useAuth()
+export function AdminLoginPage() {
+  const { signInWithPassword, isConfigured, sessionExpired, clearExpiredFlag, idleTimeoutMinutes } =
+    useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const nextPath = sanitizeNextPath(searchParams.get('next'), '/account')
+  const nextPath = sanitizeAdminNextPath(searchParams.get('next'), '/admin')
+  const showExpiredBanner =
+    sessionExpired || searchParams.get('reason') === 'session_expired'
 
   const [formError, setFormError] = useState<string | null>(null)
-  const [googleLoading, setGoogleLoading] = useState(false)
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
+  } = useForm<AdminLoginFormValues>({
+    resolver: zodResolver(adminLoginSchema),
     defaultValues: { email: '', password: '' },
   })
 
-  const onSubmit = async (values: LoginFormValues) => {
+  const onSubmit = async (values: AdminLoginFormValues) => {
     setFormError(null)
+    clearExpiredFlag()
     const result = await signInWithPassword(values.email, values.password)
     if (!result.ok) {
       setFormError(result.error ?? 'Unable to sign in.')
@@ -38,32 +44,36 @@ export function LoginPage() {
     navigate(nextPath, { replace: true })
   }
 
-  const handleGoogleSignIn = async () => {
-    setFormError(null)
-    setGoogleLoading(true)
-    const result = await signInWithGoogle(nextPath)
-    if (!result.ok) {
-      setFormError(result.error ?? 'Google sign-in failed.')
-      setGoogleLoading(false)
-    }
-  }
-
   return (
     <section className="mx-auto flex max-w-md flex-col px-4 py-12 sm:py-16">
       <Card>
         <CardHeader>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Sign in</h1>
+          <div className="mb-2 inline-flex size-10 items-center justify-center rounded-md bg-accent text-primary">
+            <Shield className="size-5" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Admin Sign In</h1>
           <CardDescription>
-            Access your HI-Tech Solutions account, repairs, and requests.
+            Restricted to pre-created HI-Tech Solutions admin and staff accounts. Public customers
+            do not need an account to browse or place orders.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-4">
+          {showExpiredBanner ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-border bg-accent/60 px-3 py-2 text-sm text-foreground"
+            >
+              <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <p>Your session expired after inactivity. Please sign in again.</p>
+            </div>
+          ) : null}
+
           {!isConfigured ? (
             <p
               role="alert"
               className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
             >
-              Authentication is not configured in this environment.
+              Admin authentication is not configured in this environment.
             </p>
           ) : null}
 
@@ -76,27 +86,13 @@ export function LoginPage() {
             </p>
           ) : null}
 
-          <GoogleSignInButton
-            loading={googleLoading}
-            disabled={!isConfigured || isSubmitting}
-            onClick={handleGoogleSignIn}
-          />
-
-          <div className="relative flex items-center">
-            <div className="w-full border-t border-border" />
-            <span className="shrink-0 bg-card px-3 text-xs uppercase text-muted-foreground">
-              Or with email
-            </span>
-            <div className="w-full border-t border-border" />
-          </div>
-
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             <div className="space-y-1.5">
-              <label htmlFor="login-email" className="text-sm font-medium text-foreground">
-                Email
+              <label htmlFor="admin-email" className="text-sm font-medium text-foreground">
+                Admin email
               </label>
               <Input
-                id="login-email"
+                id="admin-email"
                 type="email"
                 autoComplete="email"
                 aria-invalid={Boolean(errors.email)}
@@ -111,18 +107,18 @@ export function LoginPage() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="login-password" className="text-sm font-medium text-foreground">
+                <label htmlFor="admin-password" className="text-sm font-medium text-foreground">
                   Password
                 </label>
                 <Link
-                  to="/forgot-password"
+                  to="/admin/forgot-password"
                   className="text-xs font-medium text-primary hover:underline"
                 >
                   Forgot password?
                 </Link>
               </div>
               <Input
-                id="login-password"
+                id="admin-password"
                 type="password"
                 autoComplete="current-password"
                 aria-invalid={Boolean(errors.password)}
@@ -135,21 +131,14 @@ export function LoginPage() {
               ) : null}
             </div>
 
-            <Button
-              type="submit"
-              className="h-10 w-full"
-              disabled={!isConfigured || isSubmitting || googleLoading}
-            >
+            <Button type="submit" className="h-10 w-full" disabled={!isConfigured || isSubmitting}>
               {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              <span>Sign in</span>
+              <span>Sign in to Admin</span>
             </Button>
           </form>
 
-          <p className="text-center text-sm text-muted-foreground">
-            New to HI-Tech Solutions?{' '}
-            <Link to="/signup" className="font-medium text-primary hover:underline">
-              Create an account
-            </Link>
+          <p className="text-center text-xs text-muted-foreground">
+            Sessions expire automatically after {idleTimeoutMinutes} minutes of inactivity.
           </p>
         </CardContent>
       </Card>

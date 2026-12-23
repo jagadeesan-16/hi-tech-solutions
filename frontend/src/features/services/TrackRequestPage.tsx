@@ -1,4 +1,5 @@
-import { Loader2, Search } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Loader2, Search, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -6,6 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { formatPriceINR } from '@/features/catalog/catalog-api'
+import {
+  buildGpayUpiUrl,
+  fetchPublicSettings,
+} from '@/features/settings/settings-api'
 import {
   acceptGuestQuotation,
   formatStatusLabel,
@@ -22,6 +27,12 @@ export function TrackRequestPage() {
   const [result, setResult] = useState<TrackSummary | null>(null)
   const [acceptConfirmId, setAcceptConfirmId] = useState<string | null>(null)
   const [acceptChecked, setAcceptChecked] = useState(false)
+
+  const settingsQuery = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: ({ signal }) => fetchPublicSettings(signal),
+    staleTime: 60_000,
+  })
 
   const runLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
@@ -123,10 +134,83 @@ export function TrackRequestPage() {
                 ))}
               </ol>
             ) : result.kind === 'order' ? (
-              <div className="space-y-1">
-                <p>Quantity: <strong>{result.quantity}</strong></p>
-                <p>Unit Price: <strong>{formatPriceINR(result.unit_price_paise)}</strong></p>
-                <p>Total: <strong>{formatPriceINR(result.total_paise)}</strong></p>
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <p>Quantity: <strong>{result.quantity}</strong></p>
+                  <p>Unit Price: <strong>{formatPriceINR(result.unit_price_paise)}</strong></p>
+                  <p>Total: <strong>{formatPriceINR(result.total_paise)}</strong></p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="text-muted-foreground">Payment:</span>
+                    <Badge variant="outline">{result.payment_method}</Badge>
+                    <Badge
+                      variant={
+                        result.payment_status === 'VERIFIED'
+                          ? 'default'
+                          : result.payment_status === 'FAILED'
+                            ? 'destructive'
+                            : 'secondary'
+                      }
+                    >
+                      {formatStatusLabel(result.payment_status)}
+                    </Badge>
+                  </div>
+                </div>
+                {result.payment_status === 'PENDING_VERIFICATION' ? (
+                  <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+                    <div className="flex items-center gap-2 font-semibold text-foreground">
+                      <Smartphone className="size-4 text-primary" aria-hidden="true" />
+                      <span>Pay via Google Pay (GPay Only)</span>
+                    </div>
+                    {settingsQuery.data?.effective_gpay_number || settingsQuery.data?.gpay_upi_id ? (
+                      <>
+                        {settingsQuery.data.effective_gpay_number ? (
+                          <p className="text-muted-foreground">
+                            GPay Mobile:{' '}
+                            <strong className="font-mono text-foreground">
+                              {settingsQuery.data.effective_gpay_number}
+                            </strong>
+                          </p>
+                        ) : null}
+                        {settingsQuery.data.gpay_upi_id ? (
+                          <p className="text-muted-foreground">
+                            UPI ID:{' '}
+                            <strong className="font-mono text-foreground">
+                              {settingsQuery.data.gpay_upi_id}
+                            </strong>
+                          </p>
+                        ) : null}
+                        <p className="text-xs text-muted-foreground">
+                          Reference note: <code className="text-foreground">{result.reference_no}</code>.
+                          Status updates to <strong>VERIFIED</strong> after manual staff confirmation.
+                        </p>
+                        {buildGpayUpiUrl({
+                          upiId: settingsQuery.data.gpay_upi_id,
+                          businessName: settingsQuery.data.business_name,
+                          amountPaise: result.total_paise,
+                          orderRef: result.reference_no,
+                        }) ? (
+                          <a
+                            href={
+                              buildGpayUpiUrl({
+                                upiId: settingsQuery.data.gpay_upi_id,
+                                businessName: settingsQuery.data.business_name,
+                                amountPaise: result.total_paise,
+                                orderRef: result.reference_no,
+                              }) ?? '#'
+                            }
+                            className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                          >
+                            Open GPay / UPI App
+                          </a>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        GPay payment number will be shared by HI-Tech Solutions before verification.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
               </div>
             ) : result.quotations.length === 0 ? (
               <p className="text-muted-foreground">No quotation has been issued yet.</p>

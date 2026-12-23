@@ -39,6 +39,7 @@ OrderStatus = Literal[
     "COMPLETED",
     "CANCELLED",
 ]
+PaymentStatus = Literal["PENDING_VERIFICATION", "VERIFIED", "FAILED", "REFUNDED"]
 
 
 # --- Guest Repair Requests ---
@@ -204,6 +205,13 @@ class OrderStatusUpdateRequest(BaseModel):
     status: OrderStatus
 
 
+class OrderPaymentVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    payment_status: PaymentStatus
+    gpay_utr: str | None = Field(default=None, max_length=64)
+
+
 class GuestOrderPublicSummary(BaseModel):
     kind: Literal["order"] = "order"
     reference_no: str
@@ -213,6 +221,8 @@ class GuestOrderPublicSummary(BaseModel):
     unit_price_paise: int
     total_paise: int
     status: str
+    payment_method: str
+    payment_status: str
     created_at: datetime
     updated_at: datetime
 
@@ -232,6 +242,10 @@ class GuestOrderAdminResponse(BaseModel):
     delivery_address: str
     notes: str | None
     status: str
+    payment_method: str
+    payment_status: str
+    gpay_utr: str | None
+    payment_verified_at: datetime | None
     confirmed_at: datetime
     created_at: datetime
     updated_at: datetime

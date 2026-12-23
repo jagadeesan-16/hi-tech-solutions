@@ -1,7 +1,15 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { fetchPublicSettings } from '@/features/settings/settings-api'
 import { BrandLogo } from './BrandLogo'
 
 export function SiteFooter() {
+  const { data: settings } = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: ({ signal }) => fetchPublicSettings(signal),
+    retry: false,
+  })
+
   return (
     <footer className="border-t border-border bg-muted/40">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
@@ -12,6 +20,10 @@ export function SiteFooter() {
           <p className="mt-2 max-w-xs text-sm text-muted-foreground">
             Mobile accessories, tempered glass, audio gear, mobile and laptop
             repairs, and CCTV installation and quotations.
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {settings?.working_hours ?? '16 hours daily'} • GPay Only
+            {settings?.phone ? ` • ${settings.phone}` : ''}
           </p>
         </div>
 

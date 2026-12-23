@@ -13,6 +13,13 @@ import { BookRepairPage } from '@/features/services/BookRepairPage'
 import { RequestQuotationPage } from '@/features/services/RequestQuotationPage'
 import { StaffOperationsPage } from '@/features/services/StaffOperationsPage'
 import { TrackRequestPage } from '@/features/services/TrackRequestPage'
+import { AdminSettingsPage } from '@/features/settings/AdminSettingsPage'
+import {
+  AboutPage,
+  ContactPage,
+  PrivacyPage,
+  TermsPage,
+} from '@/features/settings/DynamicPublicPages'
 import { HomePage } from '@/routes/HomePage'
 import { InfoPage, NotFoundPage } from '@/routes/InfoPage'
 import { ServicesPage } from '@/routes/ServicesPage'
@@ -30,56 +37,20 @@ export const router = createBrowserRouter([
       { path: '/book-service', element: <BookRepairPage /> },
       { path: '/request-quotation', element: <RequestQuotationPage /> },
       { path: '/track', element: <TrackRequestPage /> },
-      {
-        path: '/about',
-        element: (
-          <InfoPage
-            badge="About"
-            title="About HI-Tech Solutions"
-            description="Approved business profile, service coverage, and store hours will be loaded from business_settings once confirmed by the owner."
-          />
-        ),
-      },
-      {
-        path: '/contact',
-        element: (
-          <InfoPage
-            badge="Pending Confirmation"
-            title="Contact HI-Tech Solutions"
-            description="Phone, WhatsApp, email, address, map, and working hours are intentionally withheld until confirmed in business_settings before publishing."
-          />
-        ),
-      },
+      { path: '/about', element: <AboutPage /> },
+      { path: '/contact', element: <ContactPage /> },
       {
         path: '/faq',
         element: (
           <InfoPage
             badge="FAQ"
             title="Frequently asked questions"
-            description="Owner-approved FAQs and service policies will appear here and power the AI assistant knowledge base in Phase 6."
+            description="Owner-approved FAQs and service policies are managed from the Admin Knowledge Base and power the built-in internal assistant."
           />
         ),
       },
-      {
-        path: '/privacy',
-        element: (
-          <InfoPage
-            badge="Draft Pending Legal Review"
-            title="Privacy notice"
-            description="The finalized privacy notice (covering data collection, retention, access/erasure rights, and processors under India's DPDP Rules 2025) will be published after legal and owner review."
-          />
-        ),
-      },
-      {
-        path: '/terms',
-        element: (
-          <InfoPage
-            badge="Draft Pending Legal Review"
-            title="Terms of service"
-            description="Confirmed terms, warranty rules, and payment/return policies will be published here once approved by the owner."
-          />
-        ),
-      },
+      { path: '/privacy', element: <PrivacyPage /> },
+      { path: '/terms', element: <TermsPage /> },
       { path: '/admin/login', element: <AdminLoginPage /> },
       { path: '/admin/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
@@ -112,6 +83,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <AdminAssistantPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/admin/settings',
+        element: (
+          <ProtectedRoute>
+            <AdminSettingsPage />
           </ProtectedRoute>
         ),
       },

@@ -87,6 +87,8 @@ export interface CctvAdminRecord {
   quotations: QuotationRecord[]
 }
 
+export type PaymentStatus = 'PENDING_VERIFICATION' | 'VERIFIED' | 'FAILED' | 'REFUNDED'
+
 export interface GuestOrderPublicSummary {
   kind: 'order'
   reference_no: string
@@ -96,6 +98,8 @@ export interface GuestOrderPublicSummary {
   unit_price_paise: number
   total_paise: number
   status: string
+  payment_method: string
+  payment_status: PaymentStatus | string
   created_at: string
   updated_at: string
 }
@@ -115,6 +119,10 @@ export interface GuestOrderAdminRecord {
   delivery_address: string
   notes: string | null
   status: string
+  payment_method: string
+  payment_status: PaymentStatus | string
+  gpay_utr: string | null
+  payment_verified_at: string | null
   confirmed_at: string
   created_at: string
   updated_at: string
@@ -223,6 +231,17 @@ export function updateStaffOrderStatus(orderId: string, status: string) {
     method: 'PATCH',
     authenticated: true,
     body: { status },
+  })
+}
+
+export function verifyStaffOrderPayment(
+  orderId: string,
+  body: { payment_status: PaymentStatus; gpay_utr: string | null }
+) {
+  return apiRequest<GuestOrderAdminRecord>(`/staff/orders/${orderId}/payment`, {
+    method: 'PATCH',
+    authenticated: true,
+    body,
   })
 }
 

@@ -430,6 +430,8 @@ async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateReq
         delivery_address=payload.delivery_address.strip(),
         notes=payload.notes.strip() if payload.notes else None,
         status="PENDING",
+        payment_method="GPAY",
+        payment_status="PENDING_VERIFICATION",
         idempotency_key=payload.idempotency_key,
         confirmed_at=datetime.now(UTC),
     )
@@ -475,6 +477,42 @@ async def update_guest_order_status(
         entity_type="guest_order",
         entity_id=str(order.id),
         summary=f"{order.order_no}: {old} -> {new_status}",
+        request_id=request_id,
+    )
+    await session.commit()
+    await session.refresh(order)
+    return order
+
+
+async def verify_guest_order_payment(
+    session: AsyncSession,
+    *,
+    order_id: UUID,
+    payment_status: str,
+    gpay_utr: str | None,
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> GuestOrder:
+    order = (await session.execute(select(GuestOrder).where(GuestOrder.id == order_id))).scalar_one_or_none()
+    if order is None:
+        raise NotFoundError("Order not found.")
+
+    old = order.payment_status
+    order.payment_status = payment_status
+    if gpay_utr is not None:
+        order.gpay_utr = gpay_utr.strip() or None
+    if payment_status == "VERIFIED":
+        order.payment_verified_at = datetime.now(UTC)
+        order.payment_verified_by = actor_id
+
+    record_audit_log(
+        session,
+        actor_id=actor_id,
+        action="order.payment_updated",
+        entity_type="guest_order",
+        entity_id=str(order.id),
+        summary=f"{order.order_no}: GPay payment {old} -> {payment_status}",
+        metadata={"from": old, "to": payment_status, "has_utr": bool(order.gpay_utr)},
         request_id=request_id,
     )
     await session.commit()

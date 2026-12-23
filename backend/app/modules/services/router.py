@@ -21,6 +21,7 @@ from app.modules.services.schemas import (
     GuestOrderAdminResponse,
     GuestOrderCreateRequest,
     GuestOrderPublicSummary,
+    OrderPaymentVerifyRequest,
     OrderStatusUpdateRequest,
     QuotationAcceptRequest,
     QuotationCreateRequest,
@@ -46,6 +47,7 @@ from app.modules.services.service import (
     update_cctv_status,
     update_guest_order_status,
     update_repair_status,
+    verify_guest_order_payment,
 )
 
 services_router = APIRouter(tags=["guest-services"])
@@ -158,6 +160,8 @@ def _to_order_public(o: GuestOrder) -> GuestOrderPublicSummary:
         unit_price_paise=o.unit_price_paise,
         total_paise=o.total_paise,
         status=o.status,
+        payment_method=o.payment_method,
+        payment_status=o.payment_status,
         created_at=o.created_at,
         updated_at=o.updated_at,
     )
@@ -179,6 +183,10 @@ def _to_order_admin(o: GuestOrder) -> GuestOrderAdminResponse:
         delivery_address=o.delivery_address,
         notes=o.notes,
         status=o.status,
+        payment_method=o.payment_method,
+        payment_status=o.payment_status,
+        gpay_utr=o.gpay_utr,
+        payment_verified_at=o.payment_verified_at,
         confirmed_at=o.confirmed_at,
         created_at=o.created_at,
         updated_at=o.updated_at,
@@ -412,6 +420,28 @@ async def staff_update_order_status(
         session,
         order_id=order_id,
         new_status=payload.status,
+        actor_id=user.user_id,
+        request_id=request_id_ctx.get(),
+    )
+    return _to_order_admin(order)
+
+
+@staff_services_router.patch(
+    "/orders/{order_id}/payment",
+    response_model=GuestOrderAdminResponse,
+    summary="Verify GPay payment status for a guest order (staff/admin, audited)",
+)
+async def staff_verify_order_payment(
+    order_id: UUID,
+    payload: OrderPaymentVerifyRequest,
+    user: Annotated[AuthorizedUser, Depends(require_staff_or_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> GuestOrderAdminResponse:
+    order = await verify_guest_order_payment(
+        session,
+        order_id=order_id,
+        payment_status=payload.payment_status,
+        gpay_utr=payload.gpay_utr,
         actor_id=user.user_id,
         request_id=request_id_ctx.get(),
     )

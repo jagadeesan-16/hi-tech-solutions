@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CheckCircle2, Loader2, Package } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Loader2, Package, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -8,9 +8,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
+  formatStatusLabel,
   submitGuestOrder,
   type GuestOrderPublicSummary,
 } from '@/features/services/services-api'
+import {
+  buildGpayUpiUrl,
+  buildWhatsAppUrl,
+  fetchPublicSettings,
+} from '@/features/settings/settings-api'
 import {
   fetchPublicProduct,
   formatPriceINR,
@@ -39,6 +45,12 @@ export function ProductDetailPage() {
     queryKey: ['public-product', slug],
     queryFn: ({ signal }) => fetchPublicProduct(slug, signal),
     enabled: Boolean(slug),
+  })
+
+  const settingsQuery = useQuery({
+    queryKey: ['public-settings'],
+    queryFn: ({ signal }) => fetchPublicSettings(signal),
+    staleTime: 60_000,
   })
 
   if (productQuery.isLoading) {
@@ -221,14 +233,100 @@ export function ProductDetailPage() {
                 </div>
                 <CardTitle>Order Request Confirmed</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <p className="font-mono text-xl font-bold text-foreground">
-                  {createdOrder.reference_no}
-                </p>
+              <CardContent className="space-y-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-mono text-xl font-bold text-foreground">
+                    {createdOrder.reference_no}
+                  </p>
+                  <Badge variant="outline">
+                    {createdOrder.payment_method} • {formatStatusLabel(createdOrder.payment_status)}
+                  </Badge>
+                </div>
                 <p className="text-muted-foreground">
                   {createdOrder.quantity} × {createdOrder.product_name} ={' '}
                   <strong className="text-foreground">{formatPriceINR(createdOrder.total_paise)}</strong>
                 </p>
+
+                <div className="space-y-2 rounded-lg border border-border bg-background p-4">
+                  <div className="flex items-center gap-2 font-semibold text-foreground">
+                    <Smartphone className="size-4 text-primary" aria-hidden="true" />
+                    <span>Pay via Google Pay (GPay Only)</span>
+                  </div>
+                  {settingsQuery.data?.gpay_enabled &&
+                  (settingsQuery.data.effective_gpay_number || settingsQuery.data.gpay_upi_id) ? (
+                    <>
+                      {settingsQuery.data.effective_gpay_number ? (
+                        <p className="text-muted-foreground">
+                          GPay Mobile Number:{' '}
+                          <strong className="font-mono text-foreground">
+                            {settingsQuery.data.effective_gpay_number}
+                          </strong>
+                        </p>
+                      ) : null}
+                      {settingsQuery.data.gpay_upi_id ? (
+                        <p className="text-muted-foreground">
+                          UPI ID:{' '}
+                          <strong className="font-mono text-foreground">
+                            {settingsQuery.data.gpay_upi_id}
+                          </strong>
+                        </p>
+                      ) : null}
+                      <p className="text-xs text-muted-foreground">
+                        Send exactly <strong>{formatPriceINR(createdOrder.total_paise)}</strong> and mention{' '}
+                        <code className="text-foreground">{createdOrder.reference_no}</code> in the note.
+                        Staff will verify your payment manually before dispatch.
+                      </p>
+                      {settingsQuery.data.gpay_note ? (
+                        <p className="text-xs text-muted-foreground">{settingsQuery.data.gpay_note}</p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {buildGpayUpiUrl({
+                          upiId: settingsQuery.data.gpay_upi_id,
+                          businessName: settingsQuery.data.business_name,
+                          amountPaise: createdOrder.total_paise,
+                          orderRef: createdOrder.reference_no,
+                        }) ? (
+                          <a
+                            href={
+                              buildGpayUpiUrl({
+                                upiId: settingsQuery.data.gpay_upi_id,
+                                businessName: settingsQuery.data.business_name,
+                                amountPaise: createdOrder.total_paise,
+                                orderRef: createdOrder.reference_no,
+                              }) ?? '#'
+                            }
+                            className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                          >
+                            Open GPay / UPI App
+                          </a>
+                        ) : null}
+                        {buildWhatsAppUrl(
+                          settingsQuery.data.effective_whatsapp,
+                          `Hi, I placed order ${createdOrder.reference_no} for ${formatPriceINR(createdOrder.total_paise)} and am paying via GPay.`
+                        ) ? (
+                          <a
+                            href={
+                              buildWhatsAppUrl(
+                                settingsQuery.data.effective_whatsapp,
+                                `Hi, I placed order ${createdOrder.reference_no} for ${formatPriceINR(createdOrder.total_paise)} and am paying via GPay.`
+                              ) ?? '#'
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex h-8 items-center rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-muted"
+                          >
+                            Share UTR on WhatsApp
+                          </a>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      GPay payment details are not yet published in Business Settings. Our team will confirm the GPay number before payment.
+                    </p>
+                  )}
+                </div>
+
                 <Link
                   to={`/track?ref=${encodeURIComponent(createdOrder.reference_no)}`}
                   className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
@@ -304,7 +402,9 @@ export function ProductDetailPage() {
                     </div>
                     <label className="flex items-start gap-2 text-xs">
                       <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-                      <span>I confirm this order request. Final total is calculated by the server.</span>
+                      <span>
+                        I confirm this order request. Final total is calculated by the server. Payment is accepted via <strong>Google Pay (GPay) only</strong> and verified by staff.
+                      </span>
                     </label>
                     <div className="flex gap-2">
                       <Button variant="outline" onClick={() => setOrderStep('form')} disabled={submitting}>Edit</Button>

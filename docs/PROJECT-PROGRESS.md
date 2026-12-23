@@ -5,13 +5,20 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 6 — Built-in Admin-Only Internal Assistant (Zero External API)** — **COMPLETE** (`ADMIN`-only live DB reports, low-stock alerts, product search, audit view, and verified product/image/stock/repair/CCTV/security playbooks at `/admin/assistant`).
-- **Next Incomplete Phase:** **Phase 7+ — Production Hardening, Backups, Rate Limiting & Phase 10 Deployment (GitHub CI/CD, Cloudflare Pages, Render)** — whenever owner approves.
+- **Last Completed Phase:** **Dynamic Business Settings, 16-Hr Hours, GPay-Only Verification, Admin Hardening & End-to-End README** — **COMPLETE** (`business_settings` singleton + `/admin/settings` + dynamic public pages + footer + GPay payment instructions & manual UTR verification + `admin_write` rate limits + Cloudflare `_headers`/`_redirects`).
+- **Next Incomplete Phase:** **Phase 10 — UAT/PROD Provisioning & Deployment (GitHub CI/CD, Cloudflare Pages, Render, Supabase Storage image swap)** — whenever owner approves.
 - **No external AI keys or `pgvector` cost required.**
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Dynamic Business Settings, 16-Hr Hours, GPay-Only Payments, Hardening & README
+- Added `business_settings` singleton (`id=1`, `working_hours` 16-hr default, `payment_method_only="GPAY"`, `effective_whatsapp` & `effective_gpay_number` falling back to `phone`, RLS enabled) and GPay verification fields (`payment_method`, `payment_status`, `gpay_utr`, `payment_verified_at`, `payment_verified_by`) on `guest_orders` via Alembic migration **`4f652ead7d1a`** (now **15/15 app tables** with RLS enabled, `alembic check` clean).
+- Backend API: `GET /api/v1/public/settings`, `GET/PATCH /api/v1/admin/settings` (`require_admin`, audited, strict `https://` map URL / phone / UPI regex / `extra="forbid"`), and `PATCH /api/v1/staff/orders/{id}/payment` (`require_staff_or_admin`, audited).
+- Tightened `backend/app/core/rate_limit.py` with `admin_write` (**60 req/min/IP**) on `/api/v1/admin/*` and `/api/v1/staff/*` writes; added `backend/tests/security/test_settings_and_gpay.py` (**54/54 backend tests passed**, `ruff` & `mypy --strict` clean on 43 files).
+- Frontend: added `settings-api.ts` (+ unit tests), `AdminSettingsPage.tsx` (`/admin/settings`), `DynamicPublicPages.tsx` (`/contact`, `/about`, `/privacy`, `/terms`), dynamic `SiteFooter.tsx`, GPay-only payment card on confirmed `ProductDetailPage.tsx` orders and `TrackRequestPage.tsx`, manual **Verify GPay** dialog on `StaffOperationsPage.tsx`, dashboard card on `AdminDashboardPage.tsx`, and Cloudflare Pages `_headers` (CSP/HSTS) + `_redirects`.
+- Rewrote `README.md` end-to-end and updated `docs/DECISIONS.md` (`DEC-016`), `docs/ROADMAP.md`, and `docs/PROJECT-PROGRESS.md`.
 
 ### 2026-12-23 — Free-Tier Rate Limiting & Full Security Audit
 - Added memory-bounded sliding-window rate limiter (`backend/app/core/rate_limit.py`, ₹0 cost, zero Redis):

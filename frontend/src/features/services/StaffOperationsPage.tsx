@@ -24,7 +24,10 @@ import {
   updateStaffCctvStatus,
   updateStaffOrderStatus,
   updateStaffRepairStatus,
+  verifyStaffOrderPayment,
   type CctvAdminRecord,
+  type GuestOrderAdminRecord,
+  type PaymentStatus,
   type RepairAdminRecord,
 } from './services-api'
 
@@ -44,6 +47,7 @@ const REPAIR_STATUSES = [
 
 const CCTV_STATUSES = ['INQUIRY', 'REVIEWING', 'SITE_VISIT', 'QUOTED', 'ACCEPTED', 'DECLINED', 'SCHEDULED', 'COMPLETED', 'CANCELLED']
 const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED', 'CANCELLED']
+const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING_VERIFICATION', 'VERIFIED', 'FAILED', 'REFUNDED']
 
 export function StaffOperationsPage() {
   const qc = useQueryClient()
@@ -58,6 +62,10 @@ export function StaffOperationsPage() {
   const [quoteTarget, setQuoteTarget] = useState<CctvAdminRecord | null>(null)
   const [quoteItems, setQuoteItems] = useState([{ description: '', quantity: '1', unitRupees: '' }])
   const [quoteNotes, setQuoteNotes] = useState('')
+
+  const [paymentTarget, setPaymentTarget] = useState<GuestOrderAdminRecord | null>(null)
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('VERIFIED')
+  const [paymentUtr, setPaymentUtr] = useState('')
 
   const repairsQuery = useQuery({ queryKey: ['staff-repairs'], queryFn: ({ signal }) => fetchStaffRepairs(signal) })
   const cctvQuery = useQuery({ queryKey: ['staff-cctv'], queryFn: ({ signal }) => fetchStaffCctv(signal) })
@@ -104,6 +112,23 @@ export function StaffOperationsPage() {
       void invalidateAll()
     },
     onError: (err) => setActionError(err instanceof Error ? err.message : 'Invalid order status transition.'),
+  })
+
+  const paymentMut = useMutation({
+    mutationFn: () => {
+      if (!paymentTarget) throw new Error('No order selected.')
+      return verifyStaffOrderPayment(paymentTarget.id, {
+        payment_status: paymentStatus,
+        gpay_utr: paymentUtr.trim() || null,
+      })
+    },
+    onSuccess: async () => {
+      setActionError(null)
+      setPaymentTarget(null)
+      setPaymentUtr('')
+      await invalidateAll()
+    },
+    onError: (err) => setActionError(err instanceof Error ? err.message : 'Failed to update GPay payment status.'),
   })
 
   const quoteMut = useMutation({
@@ -272,24 +297,57 @@ export function StaffOperationsPage() {
               <Card key={o.id}>
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="font-mono text-base">{o.order_no}</CardTitle>
-                    <select
-                      aria-label={`Status for ${o.order_no}`}
-                      value={o.status}
-                      onChange={(e) => orderStatusMut.mutate({ id: o.id, status: e.target.value })}
-                      className="h-8 rounded-md border border-border bg-background px-2 text-xs"
-                    >
-                      {ORDER_STATUSES.map((s) => (
-                        <option key={s} value={s}>{formatStatusLabel(s)}</option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle className="font-mono text-base">{o.order_no}</CardTitle>
+                      <Badge
+                        variant={
+                          o.payment_status === 'VERIFIED'
+                            ? 'default'
+                            : o.payment_status === 'FAILED'
+                              ? 'destructive'
+                              : 'secondary'
+                        }
+                      >
+                        {o.payment_method} • {formatStatusLabel(o.payment_status)}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setPaymentTarget(o)
+                          setPaymentStatus(
+                            (PAYMENT_STATUSES.includes(o.payment_status as PaymentStatus)
+                              ? o.payment_status
+                              : 'VERIFIED') as PaymentStatus
+                          )
+                          setPaymentUtr(o.gpay_utr ?? '')
+                        }}
+                      >
+                        Verify GPay
+                      </Button>
+                      <select
+                        aria-label={`Status for ${o.order_no}`}
+                        value={o.status}
+                        onChange={(e) => orderStatusMut.mutate({ id: o.id, status: e.target.value })}
+                        className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                      >
+                        {ORDER_STATUSES.map((s) => (
+                          <option key={s} value={s}>{formatStatusLabel(s)}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <CardDescription>
                     {o.quantity} × {o.product_name} ({o.product_sku}) = <strong>{formatPriceINR(o.total_paise)}</strong>
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="text-sm text-muted-foreground">
+                <CardContent className="space-y-1 text-sm text-muted-foreground">
                   <p><strong className="text-foreground">{o.customer_name}</strong> ({o.customer_phone}) — {o.delivery_address}</p>
+                  {o.gpay_utr ? (
+                    <p>GPay UTR: <code className="text-foreground">{o.gpay_utr}</code></p>
+                  ) : null}
                   {o.notes ? <p className="mt-1">Note: {o.notes}</p> : null}
                 </CardContent>
               </Card>
@@ -418,6 +476,53 @@ export function StaffOperationsPage() {
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setQuoteTarget(null)}>Cancel</Button>
               <Button type="submit" disabled={quoteMut.isPending}>Send Quotation</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* GPay Payment Verification dialog */}
+      <Dialog open={Boolean(paymentTarget)} onOpenChange={(o) => !o && setPaymentTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Verify GPay Payment — {paymentTarget?.order_no}</DialogTitle>
+            <DialogDescription>
+              Amount due: {paymentTarget ? formatPriceINR(paymentTarget.total_paise) : '—'}. Confirm against your GPay statement before marking VERIFIED. All changes are audit-logged.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              paymentMut.mutate()
+            }}
+          >
+            <div className="space-y-1">
+              <label htmlFor="pay-status" className="text-xs font-medium">Payment Status</label>
+              <select
+                id="pay-status"
+                value={paymentStatus}
+                onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
+                className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm"
+              >
+                {PAYMENT_STATUSES.map((s) => (
+                  <option key={s} value={s}>{formatStatusLabel(s)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="pay-utr" className="text-xs font-medium">GPay / UPI UTR Reference (optional)</label>
+              <Input
+                id="pay-utr"
+                maxLength={64}
+                placeholder="e.g., 435812345678"
+                value={paymentUtr}
+                onChange={(e) => setPaymentUtr(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setPaymentTarget(null)}>Cancel</Button>
+              <Button type="submit" disabled={paymentMut.isPending}>Save Payment Status</Button>
             </div>
           </form>
         </DialogContent>

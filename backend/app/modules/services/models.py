@@ -167,6 +167,21 @@ class GuestOrder(Base):
     status: Mapped[str] = mapped_column(
         String(32), default="PENDING", server_default="PENDING", index=True, nullable=False
     )
+    payment_method: Mapped[str] = mapped_column(String(20), default="GPAY", server_default="GPAY", nullable=False)
+    payment_status: Mapped[str] = mapped_column(
+        String(32),
+        default="PENDING_VERIFICATION",
+        server_default="PENDING_VERIFICATION",
+        index=True,
+        nullable=False,
+    )
+    gpay_utr: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    payment_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payment_verified_by: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("profiles.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     idempotency_key: Mapped[str | None] = mapped_column(String(80), unique=True, nullable=True)
     confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

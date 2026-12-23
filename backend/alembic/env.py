@@ -20,6 +20,7 @@ from app.modules.assistant import models as _assistant_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.catalog import models as _catalog_models  # noqa: F401
 from app.modules.services import models as _services_models  # noqa: F401
+from app.modules.settings import models as _settings_models  # noqa: F401
 
 config = context.config
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Bot, Camera, Clock, LogOut, Package, ShieldCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Bot, Camera, Clock, LogOut, Package, Settings, ShieldCheck, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -46,6 +46,13 @@ const MODULES = [
     icon: Bot,
     adminOnly: true,
     to: '/admin/assistant',
+  },
+  {
+    title: 'Business & GPay Settings',
+    description: 'Update mobile number, address, 16-hr schedule, GPay UPI details, and public policies dynamically.',
+    icon: Settings,
+    adminOnly: true,
+    to: '/admin/settings',
   },
 ]
 
@@ -168,7 +175,7 @@ export function AdminDashboardPage() {
             </CardContent>
           </Card>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {MODULES.map((mod) => {
               const Icon = mod.icon
               const restricted = mod.adminOnly && !meQuery.data.roles.includes('ADMIN')

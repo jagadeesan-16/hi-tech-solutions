@@ -70,9 +70,14 @@ def classify_rate_limit(method: str, path: str) -> tuple[str, int] | None:
         return "guest_submit", 10
     if method == "POST" and path == "/api/v1/admin/assistant/query":
         return "assistant_query", 40
+    if method in {"POST", "PATCH", "PUT", "DELETE"} and (
+        path.startswith("/api/v1/admin/") or path.startswith("/api/v1/staff/")
+    ):
+        return "admin_write", 60
     if method == "GET" and (
         path.startswith("/api/v1/products")
         or path == "/api/v1/categories"
+        or path == "/api/v1/public/settings"
         or path.startswith("/api/v1/catalog/images/")
     ):
         return "public_catalog", 120

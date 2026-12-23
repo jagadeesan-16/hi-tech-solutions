@@ -45,8 +45,11 @@ async def grant_role_cli(*, user_id: UUID, email: str, full_name: str | None, ro
                 )
                 session.add(profile)
                 await session.flush()
+                existing: set[str] = set()
+            else:
+                roles_stmt = select(UserRole.role).where(UserRole.user_id == profile.id)
+                existing = set((await session.execute(roles_stmt)).scalars().all())
 
-            existing = {r.role for r in profile.roles}
             if role.value in existing:
                 return f"No change: {profile.email} already has role {role.value}."
 

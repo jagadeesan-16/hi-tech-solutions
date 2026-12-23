@@ -1,4 +1,4 @@
-"""Unit and security tests for the built-in ADMIN-only internal assistant."""
+"""Unit and security tests for the built-in ADMIN-only internal assistant and knowledge base."""
 
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock
@@ -31,12 +31,19 @@ def test_classify_intent_routes_reports_search_and_guides() -> None:
     assert classify_intent("what is the weather on mars") == ("help", None)
 
 
-async def test_assistant_requires_authentication(async_client: httpx.AsyncClient) -> None:
+async def test_assistant_and_knowledge_require_authentication(async_client: httpx.AsyncClient) -> None:
     assert (await async_client.get("/api/v1/admin/assistant/overview")).status_code == 401
     assert (await async_client.post("/api/v1/admin/assistant/query", json={"message": "summary"})).status_code == 401
+    assert (await async_client.get("/api/v1/admin/assistant/knowledge")).status_code == 401
+    assert (
+        await async_client.post(
+            "/api/v1/admin/assistant/knowledge",
+            json={"title": "Test SOP", "content": "At least ten characters here."},
+        )
+    ).status_code == 401
 
 
-async def test_staff_blocked_from_admin_assistant() -> None:
+async def test_staff_blocked_from_admin_assistant_and_knowledge() -> None:
     app = create_app(Settings(app_env="development", supabase_url="https://example.supabase.co"))
     staff_user = AuthorizedUser(
         user_id=uuid4(),
@@ -59,6 +66,13 @@ async def test_staff_blocked_from_admin_assistant() -> None:
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
         assert (await client.get("/api/v1/admin/assistant/overview")).status_code == 403
         assert (await client.post("/api/v1/admin/assistant/query", json={"message": "summary"})).status_code == 403
+        assert (await client.get("/api/v1/admin/assistant/knowledge")).status_code == 403
+        assert (
+            await client.post(
+                "/api/v1/admin/assistant/knowledge",
+                json={"title": "Test SOP", "content": "At least ten characters here."},
+            )
+        ).status_code == 403
 
 
 async def test_admin_assistant_returns_guide_and_rejects_extra_fields() -> None:
@@ -95,3 +109,9 @@ async def test_admin_assistant_returns_guide_and_rejects_extra_fields() -> None:
             json={"message": "summary", "sql": "DROP TABLE products"},
         )
         assert bad.status_code == 422
+
+        bad_doc = await client.post(
+            "/api/v1/admin/assistant/knowledge",
+            json={"title": "My SOP", "content": "Valid long content body.", "extra_field": "nope"},
+        )
+        assert bad_doc.status_code == 422

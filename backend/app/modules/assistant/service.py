@@ -6,12 +6,22 @@ All figures are computed from live parameterized SQLAlchemy queries.
 
 import re
 from typing import Literal
+from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.assistant.schemas import AssistantMetric, AssistantResponse, AssistantRow
+from app.core.errors import NotFoundError
+from app.modules.assistant.models import KnowledgeDocument
+from app.modules.assistant.schemas import (
+    AssistantMetric,
+    AssistantResponse,
+    AssistantRow,
+    KnowledgeCreateRequest,
+    KnowledgeUpdateRequest,
+)
 from app.modules.auth.models import AuditLog
+from app.modules.auth.service import record_audit_log
 from app.modules.catalog.models import Category, Product
 from app.modules.services.models import CctvRequest, GuestOrder, Quotation, RepairRequest
 
@@ -548,6 +558,141 @@ def _guide_response(intent: Intent) -> AssistantResponse:
     )
 
 
+async def list_knowledge_docs(session: AsyncSession) -> list[KnowledgeDocument]:
+    stmt = select(KnowledgeDocument).order_by(KnowledgeDocument.updated_at.desc())
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def create_knowledge_doc(
+    session: AsyncSession,
+    *,
+    payload: KnowledgeCreateRequest,
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> KnowledgeDocument:
+    doc = KnowledgeDocument(
+        title=payload.title.strip(),
+        category=payload.category,
+        content=payload.content.strip(),
+        tags=payload.tags.strip() if payload.tags else None,
+        is_published=payload.is_published,
+        updated_by=actor_id,
+    )
+    session.add(doc)
+    await session.flush()
+    record_audit_log(
+        session,
+        actor_id=actor_id,
+        action="knowledge.created",
+        entity_type="knowledge_document",
+        entity_id=str(doc.id),
+        summary=f"Created internal knowledge doc '{doc.title}' ({doc.category})",
+        request_id=request_id,
+    )
+    await session.commit()
+    await session.refresh(doc)
+    return doc
+
+
+async def update_knowledge_doc(
+    session: AsyncSession,
+    *,
+    doc_id: UUID,
+    payload: KnowledgeUpdateRequest,
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> KnowledgeDocument:
+    doc = (await session.execute(select(KnowledgeDocument).where(KnowledgeDocument.id == doc_id))).scalar_one_or_none()
+    if doc is None:
+        raise NotFoundError("Knowledge document not found.")
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(doc, field, value.strip() if isinstance(value, str) else value)
+    doc.updated_by = actor_id
+    record_audit_log(
+        session,
+        actor_id=actor_id,
+        action="knowledge.updated",
+        entity_type="knowledge_document",
+        entity_id=str(doc.id),
+        summary=f"Updated internal knowledge doc '{doc.title}'",
+        metadata={"fields": sorted(updates.keys())},
+        request_id=request_id,
+    )
+    await session.commit()
+    await session.refresh(doc)
+    return doc
+
+
+async def delete_knowledge_doc(
+    session: AsyncSession,
+    *,
+    doc_id: UUID,
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> None:
+    doc = (await session.execute(select(KnowledgeDocument).where(KnowledgeDocument.id == doc_id))).scalar_one_or_none()
+    if doc is None:
+        raise NotFoundError("Knowledge document not found.")
+    title = doc.title
+    await session.delete(doc)
+    record_audit_log(
+        session,
+        actor_id=actor_id,
+        action="knowledge.deleted",
+        entity_type="knowledge_document",
+        entity_id=str(doc_id),
+        summary=f"Deleted internal knowledge doc '{title}'",
+        request_id=request_id,
+    )
+    await session.commit()
+
+
+async def search_knowledge_docs(session: AsyncSession, query_text: str) -> list[KnowledgeDocument]:
+    """Search published knowledge_documents using PostgreSQL FTS with ILIKE fallback."""
+    cleaned = query_text.strip()
+    if not cleaned:
+        return []
+
+    document_vector = func.to_tsvector(
+        "english",
+        func.coalesce(KnowledgeDocument.title, "")
+        + " "
+        + func.coalesce(KnowledgeDocument.tags, "")
+        + " "
+        + func.coalesce(KnowledgeDocument.content, ""),
+    )
+    ts_query = func.plainto_tsquery("english", cleaned)
+    rank = func.ts_rank(document_vector, ts_query)
+
+    fts_stmt = (
+        select(KnowledgeDocument)
+        .where(KnowledgeDocument.is_published.is_(True), document_vector.op("@@")(ts_query))
+        .order_by(rank.desc(), KnowledgeDocument.updated_at.desc())
+        .limit(8)
+    )
+    hits = list((await session.execute(fts_stmt)).scalars().all())
+    if hits:
+        return hits
+
+    # Fallback partial substring match for SKUs, model numbers, or non-English terms.
+    pattern = f"%{cleaned[:80]}%"
+    fallback_stmt = (
+        select(KnowledgeDocument)
+        .where(
+            KnowledgeDocument.is_published.is_(True),
+            or_(
+                KnowledgeDocument.title.ilike(pattern),
+                KnowledgeDocument.tags.ilike(pattern),
+                KnowledgeDocument.content.ilike(pattern),
+            ),
+        )
+        .order_by(KnowledgeDocument.updated_at.desc())
+        .limit(8)
+    )
+    return list((await session.execute(fallback_stmt)).scalars().all())
+
+
 async def answer_admin_query(session: AsyncSession, message: str) -> AssistantResponse:
     intent, arg = classify_intent(message)
     if intent == "summary":
@@ -564,4 +709,24 @@ async def answer_admin_query(session: AsyncSession, message: str) -> AssistantRe
         return await _build_audit(session)
     if intent == "search_product" and arg:
         return await _search_products(session, arg)
+
+    # Check admin-managed internal knowledge base (PostgreSQL FTS) before generic fallback.
+    if intent == "help":
+        docs = await search_knowledge_docs(session, message)
+        if docs:
+            return AssistantResponse(
+                intent="knowledge_match",
+                title="Matches from Internal Knowledge Base",
+                answer=f"Found {len(docs)} published internal note(s)/SOP(s) matching your question:",
+                rows=[
+                    AssistantRow(
+                        title=d.title,
+                        subtitle=d.content[:280] + ("…" if len(d.content) > 280 else ""),
+                        badge=d.category,
+                    )
+                    for d in docs
+                ],
+                suggestions=DEFAULT_SUGGESTIONS,
+            )
+
     return _guide_response(intent)

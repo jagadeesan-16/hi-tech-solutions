@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from app.core.config import get_settings
 from app.core.db import Base
+from app.modules.assistant import models as _assistant_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
 from app.modules.catalog import models as _catalog_models  # noqa: F401
 from app.modules.services import models as _services_models  # noqa: F401
@@ -26,6 +27,21 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+
+# Functional PostgreSQL indexes managed explicitly in migration SQL.
+_MANAGED_SQL_INDEXES = frozenset({"ix_knowledge_documents_fts"})
+
+
+def _include_object(
+    _obj: object,
+    name: str | None,
+    type_: str,
+    _reflected: bool,
+    _compare_to: object,
+) -> bool:
+    if type_ == "index" and name in _MANAGED_SQL_INDEXES:
+        return False
+    return True
 
 
 def _get_database_url() -> str:
@@ -54,6 +70,7 @@ def do_run_migrations(connection: Connection) -> None:
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
+        include_object=_include_object,
         compare_type=True,
         compare_server_default=True,
     )

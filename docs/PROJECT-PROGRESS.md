@@ -13,6 +13,12 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-23 — Knowledge Base + PostgreSQL Full-Text Search (Free Tier)
+- Added `knowledge_documents` table with functional PostgreSQL GIN `tsvector` index (`ix_knowledge_documents_fts`) and **RLS enabled** (Alembic migration `7bb3d37be684`).
+- Added `ADMIN`-only CRUD API (`/api/v1/admin/assistant/knowledge`) with audit logging and `extra="forbid"`.
+- Assistant automatically searches published `knowledge_documents` via PostgreSQL `plainto_tsquery` + `ts_rank` (+ `ILIKE` fallback) so new/edited SOPs and notes are searchable immediately at **₹0 cost**.
+- Added **Knowledge Base** tab to `AdminAssistantPage.tsx` (`/admin/assistant`).
+
 ### 2026-12-23 — Phase 6 Complete (Built-in Admin-Only Internal Assistant, Zero External API)
 - Updated master instructions (§23) and `docs/DECISIONS.md` (`DEC-014`): internal assistant is strictly `ADMIN`-only, zero external LLM APIs, zero data egress, zero API cost.
 - Implemented `backend/app/modules/assistant/` (`GET /api/v1/admin/assistant/overview`, `POST /api/v1/admin/assistant/query` protected by `require_admin`, `extra="forbid"`).

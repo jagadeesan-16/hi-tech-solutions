@@ -13,6 +13,12 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-23 — Phase 1 Read-Only DB Verifier & Setup Checklist
+- Committed owner-provided brand logo & favicon changes (`95fa645`).
+- Added read-only connectivity verifier `backend/app/scripts/check_db.py` (`SELECT 1`, PostgreSQL server version, `pgvector` extension check; never prints DSN/password/host) and 2 unit tests in `backend/tests/unit/test_check_db.py`.
+- Added step-by-step `docs/PHASE-1-SUPABASE-SETUP.md` checklist.
+- Still blocked on owner creating `hitech-solutions-dev` in Supabase and filling ignored local `backend/.env` and `frontend/.env`.
+
 ### 2026-12-23 — Brand Logo & Favicon Integration
 - Processed owner-provided hexagonal HT emblem into crisp circular PNG assets: `frontend/public/brand/logo.png` (512×512), `frontend/public/apple-touch-icon.png` (180×180), and `frontend/public/favicon.png` (64×64), removing outer corner artifacts and bottom cropped text sliver.
 - Added reusable `frontend/src/components/layout/BrandLogo.tsx` and integrated across `SiteHeader.tsx` (desktop + mobile drawer), `SiteFooter.tsx`, `HomePage.tsx` hero, and `frontend/index.html` favicon/touch icon.
@@ -66,7 +72,7 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 | Backend format | `.\.venv\Scripts\ruff.exe format --check .` | **PASS** (20 files formatted) |
 | Backend lint | `.\.venv\Scripts\ruff.exe check .` | **PASS** (all checks passed) |
 | Backend types | `.\.venv\Scripts\mypy.exe app` | **PASS** (strict; 13 source files, 0 issues) |
-| Backend tests | `.\.venv\Scripts\pytest.exe --cov=app --cov-report=term-missing` | **PASS** (23/23 passed in 0.62s; **88% coverage**) |
+| Backend tests | `.\.venv\Scripts\pytest.exe --cov=app --cov-report=term-missing` | **PASS** (25/25 passed in 5.10s; **88% coverage**) |
 | Frontend lint | `npm run lint` | **PASS** (0 errors, 0 warnings) |
 | Frontend types | `npm run typecheck` | **PASS** |
 | Frontend tests | `npm test` | **PASS** (2 files, 4/4 tests passed) |

@@ -2,7 +2,7 @@
 
 Full-stack business website, product catalog, mobile & laptop repair booking, CCTV installation & quotation system, guest order tracking, dynamic business/GPay settings, and a built-in zero-external-API admin assistant for **HI-Tech Solutions** (India).
 
-> **Source of truth:** [HI-Tech-Solutions-Project-Instructions-UPDATED.md](./HI-Tech-Solutions-Project-Instructions-UPDATED.md) · **Test Cases:** [docs/TEST-CASES.md](./docs/TEST-CASES.md) · **Production Deploy:** [docs/PHASE-10-DEPLOYMENT-GUIDE.md](./docs/PHASE-10-DEPLOYMENT-GUIDE.md)
+> **Source of truth:** [HI-Tech-Solutions-Project-Instructions-UPDATED.md](./HI-Tech-Solutions-Project-Instructions-UPDATED.md) · **Test Cases:** [docs/TEST-CASES.md](./docs/TEST-CASES.md) · **Production Runbook:** [docs/PROD-RUNBOOK.md](./docs/PROD-RUNBOOK.md)
 
 ---
 

@@ -6,7 +6,7 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 ## Quick Status
 
 - **Last Completed Phase:** **Security Audit, E2E Test Suite, Master Test Cases & Direct-to-PROD README** — **COMPLETE** (`pip-audit` 0 vulns, `npm audit` 0 vulns, clean secret scan, 15/15 RLS migrations verified, backend + frontend E2E tests, `docs/TEST-CASES.md`, complete `README.md`).
-- **Next Incomplete Phase:** **Phase 10 — Owner Provisions Supabase PROD → Render → Cloudflare Pages** (skipping UAT per owner; DEV + PROD fit 2 free Supabase projects).
+- **Next Incomplete Phase:** **Phase 10 — Live Cloud Deployment (Owner Browser Actions)** — follow [docs/PROD-RUNBOOK.md](./PROD-RUNBOOK.md) (Supabase PROD → Render → Cloudflare Pages).
 - **No external AI keys or `pgvector` cost required.**
 
 ---

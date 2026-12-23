@@ -1,30 +1,70 @@
 # HI-Tech Solutions
 
-Full-stack business website, product catalog, mobile/laptop repair booking, CCTV installation & quotation system, guest order tracking, dynamic business/GPay settings, and an internal zero-external-API admin assistant for **HI-Tech Solutions** (India).
+Full-stack business website, product catalog, mobile & laptop repair booking, CCTV installation & quotation system, guest order tracking, dynamic business/GPay settings, and a built-in zero-external-API admin assistant for **HI-Tech Solutions** (India).
 
-> **Source of truth:** See [HI-Tech-Solutions-Project-Instructions-UPDATED.md](./HI-Tech-Solutions-Project-Instructions-UPDATED.md) and [docs/DECISIONS.md](./docs/DECISIONS.md).
-
----
-
-## Architecture & Operating Model
-
-- **Public Customers (No Login Required):** Browse products & services, inspect live stock/pricing, submit **repair requests**, **CCTV quotation requests**, and **product orders** with a mandatory **2-step Review & Confirm** flow (`confirmed: true`), and track status or accept quotations at `/track` using their reference number + phone number.
-- **Admin & Staff Only Login (`/admin/login`):** Pre-created Supabase Auth email/password accounts only (public signups disabled in Supabase; no Google OAuth; no Phone OTP). FastAPI verifies JWT/JWKS cryptographically and **denies by default** unless the user has an active `ADMIN` or `STAFF` role in PostgreSQL (`user_roles`). Includes a **30-minute idle session timeout** and automatic redirect on token expiry.
-- **Dynamic Business Settings & 16-Hour Schedule (`/admin/settings`):** Phone number, WhatsApp override, email, address, HTTPS map URL, service area, **16-hour working hours default**, About text, GSTIN, Warranty, Privacy Notice, and Terms are stored in PostgreSQL (`business_settings`) and rendered live across `/contact`, `/about`, `/privacy`, `/terms`, footer, order confirmation, and order tracking.
-- **GPay-Only Payments (Dynamic Number, Manual Verification):** Payments are accepted **exclusively via Google Pay (GPay)**. The GPay number dynamically falls back to the business mobile number (or a dedicated override / optional UPI ID in `/admin/settings`). Every guest order starts as `payment_method = "GPAY"`, `payment_status = "PENDING_VERIFICATION"`. Clients can **never** mark orders paid — staff/admin manually verify payments with an optional UTR reference in `/admin/operations` (audit-logged).
-- **100% Free-Tier Built-In Admin Assistant (`/admin/assistant`):** Zero external LLM APIs, zero data egress, zero API cost. Combines deterministic parameterized SQLAlchemy reports, exact reference & 10-digit phone lookup, verified operations playbooks, and an **admin-editable Knowledge Base** backed by **PostgreSQL Full-Text Search** (`tsvector` + GIN index) with `ILIKE` fallback.
+> **Source of truth:** [HI-Tech-Solutions-Project-Instructions-UPDATED.md](./HI-Tech-Solutions-Project-Instructions-UPDATED.md) · **Test Cases:** [docs/TEST-CASES.md](./docs/TEST-CASES.md) · **Production Deploy:** [docs/PHASE-10-DEPLOYMENT-GUIDE.md](./docs/PHASE-10-DEPLOYMENT-GUIDE.md)
 
 ---
 
-## Tech Stack
+## Project Overview
 
-| Layer | Technology |
+HI-Tech Solutions is built around a **zero-friction guest customer flow** and a **strictly locked-down admin/staff console**, designed to run completely on **free-tier infrastructure** with **zero external AI API costs** and **zero payment gateway fees**:
+
+- **Public Customers (No Login Required):** Browse live products & availability, submit **repair requests**, **CCTV quotation requests**, and **product orders** with a mandatory **2-step Review & Confirm** step (`confirmed: true`), and track status or accept quotations at `/track` using their reference number + phone number.
+- **Admin & Staff Only Login (`/admin/login`):** Pre-created Supabase Auth email/password accounts only (public signups disabled; no Google OAuth; no Phone OTP). FastAPI verifies asymmetric JWT/JWKS cryptographically and **denies by default** unless the user holds an active `ADMIN` or `STAFF` role in PostgreSQL (`user_roles`). Includes a **30-minute idle session timeout** and automatic redirect on token expiry.
+- **Dynamic Business Settings & 16-Hour Schedule (`/admin/settings`):** Mobile number, WhatsApp override, email, address, HTTPS map URL, service area, **16-hour working hours default**, About text, GSTIN, Warranty, Privacy Notice, and Terms live in PostgreSQL (`business_settings`) and update `/contact`, `/about`, `/privacy`, `/terms`, footer, order confirmation, and `/track` dynamically. Contact/GPay values remain unset until entered in Production.
+- **GPay-Only Payments (Dynamic Mobile Number + Manual Verification):** Every guest order defaults server-side to `payment_method = "GPAY"`, `payment_status = "PENDING_VERIFICATION"`. The GPay number falls back automatically to the business phone (with optional override / UPI ID + `upi://pay` link). Clients can **never** mark orders paid — staff/admin verify payments manually with an optional UTR in `/admin/operations` (audit-logged).
+- **Built-In Admin Assistant (`/admin/assistant`, Zero External API):** `ADMIN`-only deterministic SQLAlchemy reports, exact reference (`HT-REP-`, `HT-ORD-`, `HT-CCTV-`, `HT-QT-`) & 10-digit phone lookup, verified operations playbooks, and an **admin-editable Knowledge Base** backed by **PostgreSQL Full-Text Search** (`tsvector` + GIN index) with `ILIKE` fallback.
+
+---
+
+## System Architecture
+
+```text
+Browser (React 19 SPA on Cloudflare Pages)
+   │  HTTPS + CSP/HSTS (_headers) + SPA routing (_redirects)
+   ├── Guest reads & 2-step confirmed submissions (no login)
+   ├── Admin/Staff JWT (Supabase Auth email/password, 30-min idle expiry)
+   ▼
+FastAPI Modular Monolith (Docker on Render)
+   │  Sliding-window rate limiter • Strict CORS allowlist • JWKS verifier
+   │  Standard error envelope • Audit logging • Magic-byte image validation
+   ├──► Supabase PostgreSQL 17 (TLS sslmode=require, Alembic, 15/15 tables RLS enabled)
+   └──► Supabase Storage private bucket (`product-images`, prod) / local `media/` (dev)
+```
+
+---
+
+## Technology Stack & Why Each Tool Is Used
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| **Frontend Framework** | React 19 + TypeScript + Vite 8 | Fast, strictly typed SPA with route code splitting (`React.lazy`) |
+| **Styling & UI** | Tailwind CSS v4 + shadcn/ui + Lucide Icons | Accessible charcoal/emerald responsive design system |
+| **Routing & Data** | React Router + TanStack Query | SPA routing, caching, optimistic retries, abort signals |
+| **Forms & Validation** | React Hook Form + Zod | Strict client-side schema validation aligned with backend |
+| **Backend API** | Python 3.13 + `uv` + FastAPI + Pydantic v2 | Async REST API with `extra="forbid"` anti-tampering validation |
+| **ORM & Migrations** | SQLAlchemy 2.x Async + Alembic + `psycopg 3` | Single source of truth for schema migrations + parameterized SQL |
+| **Database** | Hosted Supabase PostgreSQL 17 | Managed Postgres (TLS), Row-Level Security (RLS) on all 15 tables, built-in GIN FTS |
+| **Authentication** | Supabase Auth + `joserfc` (JWKS) | Pre-created admin/staff email/password accounts; asymmetric `ES256`/`RS256`/`EdDSA` JWT verification |
+| **Image Storage** | Pluggable Adapter (`local` DEV / Supabase Storage PROD) | Private `product-images` bucket streamed via FastAPI UUID endpoint (`nosniff`, magic-byte verified) |
+| **AI / Search** | Built-in Engine + PostgreSQL `tsvector` FTS | ₹0 cost internal assistant, reports, ref/phone search & editable SOP knowledge base |
+| **Testing & QA** | `pytest` + `httpx` + `respx` + `ruff` + `mypy --strict` + Vitest + RTL | Unit, security, E2E lifecycle, lint, strict types & audit checks |
+| **Hosting & CI** | GitHub Actions + Render (Docker) + Cloudflare Pages | Automated CI, free-tier API hosting (`render.yaml`), global CDN with `_headers` CSP/HSTS |
+
+---
+
+## Database Schema (15 Tables — All With PostgreSQL RLS Enabled)
+
+| Alembic Revision | Tables |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, React Router, TanStack Query, React Hook Form, Zod |
-| **Backend** | Python 3.13, `uv`, FastAPI, Pydantic v2, SQLAlchemy 2.x async, Alembic, `psycopg 3`, `joserfc` |
-| **Database & Auth** | Hosted Supabase PostgreSQL 17 (TLS `sslmode=require`, Alembic-managed schema, **RLS enabled on all 15 app tables**) + Supabase Auth (admin/staff only) |
-| **Security & Free-Tier Ops** | In-memory sliding-window rate limiter, strict CORS allowlist, security headers + CSP (`_headers`), magic-byte image validation, immutable audit log |
-| **Hosting / CI** | GitHub Actions (`.github/workflows/ci.yml`), Cloudflare Pages (`frontend/public/_headers`, `_redirects`), Render (`backend/Dockerfile`) |
+| `8776604d31fd` | `profiles`, `user_roles`, `audit_logs` |
+| `33d4afd39a45` | `categories`, `products`, `product_images`, `inventory_movements` |
+| `cae77a4c2695` | `repair_requests`, `repair_status_history`, `cctv_requests`, `quotations`, `guest_orders`, `outbox_events` |
+| `7bb3d37be684` | `knowledge_documents` (with functional GIN `tsvector` index `ix_knowledge_documents_fts`) |
+| `4f652ead7d1a` | `business_settings` (singleton `id = 1`, 16-hr default, GPay-only) + GPay verification columns on `guest_orders` |
+
+Every table enforces `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` so Supabase's public anon key cannot access application data directly.
 
 ---
 
@@ -33,121 +73,81 @@ Full-stack business website, product catalog, mobile/laptop repair booking, CCTV
 ```text
 hi-tech-solutions/
 ├── backend/
-│   ├── alembic/                # Single source of truth for DB migrations (5 migrations, 15 RLS tables)
+│   ├── alembic/                # 5 Alembic migrations (15 RLS-enabled tables)
 │   ├── app/
 │   │   ├── core/               # config, db, errors, logging, rate_limit, security (JWKS)
 │   │   ├── modules/
-│   │   │   ├── assistant/      # ADMIN-only built-in assistant + FTS knowledge_documents
-│   │   │   ├── auth/           # profiles, user_roles, audit_logs, RBAC deps & admin routes
-│   │   │   ├── catalog/        # categories, products, images (magic-byte), inventory ledger
+│   │   │   ├── assistant/      # ADMIN-only internal assistant + FTS knowledge base
+│   │   │   ├── auth/           # profiles, user_roles, audit_logs, RBAC & /admin/users
+│   │   │   ├── catalog/        # categories, products, magic-byte + Supabase Storage adapter
 │   │   │   ├── health/         # /health & /ready
-│   │   │   ├── services/       # repairs, CCTV, quotations, guest_orders, GPay verification, outbox
-│   │   │   └── settings/       # dynamic business_settings singleton (16-hr hours, GPay-only)
+│   │   │   ├── services/       # repairs, CCTV, quotations, guest_orders, GPay verify, outbox
+│   │   │   └── settings/       # dynamic business_settings (16-hr default, GPay-only)
 │   │   ├── scripts/            # check_db.py, grant_admin.py
 │   │   └── main.py             # FastAPI app factory
-│   ├── media/products/         # Local dev image uploads (gitignored; swap to Supabase Storage in PROD)
-│   └── tests/                  # Unit & security tests (pytest)
+│   ├── media/products/         # Local dev image uploads (gitignored)
+│   └── tests/                  # unit/, security/, and e2e/ suites
 ├── frontend/
-│   ├── public/
-│   │   ├── brand/              # Owner-provided circular HT emblem PNGs
-│   │   ├── _headers            # Cloudflare Pages security headers (CSP, HSTS, X-Frame-Options)
-│   │   └── _redirects          # Cloudflare Pages SPA rewrite
+│   ├── public/                 # Circular HT brand logo, _headers (CSP/HSTS), _redirects
 │   └── src/
-│       ├── app/                # Router & providers
-│       ├── components/layout/  # BrandLogo, MainLayout, SiteHeader, SiteFooter
-│       ├── components/ui/      # shadcn/ui primitives
-│       └── features/
-│           ├── admin/          # AdminAssistantPage (Reports + Search + Knowledge Base)
-│           ├── auth/           # AdminLoginPage, Forgot/Reset Password, ProtectedRoute, AdminDashboardPage
-│           ├── catalog/        # ShopPage, ProductDetailPage (2-step GPay order), AdminProductsPage
-│           ├── services/       # BookRepairPage, RequestQuotationPage, TrackRequestPage, StaffOperationsPage
-│           └── settings/       # settings-api, AdminSettingsPage, DynamicPublicPages (Contact/About/Privacy/Terms)
-├── docs/                       # ARCHITECTURE, DECISIONS, PROJECT-PROGRESS, ROADMAP, SECURITY, setup guides
-└── .github/workflows/ci.yml    # Automated CI checks
+│       ├── app/                # lazy-routes.tsx (code splitting) & router.tsx
+│       ├── components/         # BrandLogo, layout, shadcn/ui primitives
+│       └── features/           # admin, auth, catalog, services, settings
+├── docs/                       # ARCHITECTURE, DECISIONS, TEST-CASES, PHASE-10-DEPLOYMENT-GUIDE, ROADMAP, SECURITY
+├── render.yaml                 # Render Docker Blueprint for FastAPI backend
+└── .github/workflows/ci.yml    # GitHub Actions CI pipeline
 ```
 
 ---
 
-## Database Schema (15 Tables, All With PostgreSQL RLS Enabled)
+## Application Routes & API Summary
 
-| Migration | Tables Created |
-|---|---|
-| `8776604d31fd` | `profiles`, `user_roles`, `audit_logs` |
-| `33d4afd39a45` | `categories`, `products`, `product_images`, `inventory_movements` |
-| `cae77a4c2695` | `repair_requests`, `repair_status_history`, `cctv_requests`, `quotations`, `guest_orders`, `outbox_events` |
-| `7bb3d37be684` | `knowledge_documents` (plus functional GIN `tsvector` index `ix_knowledge_documents_fts`) |
-| `4f652ead7d1a` | `business_settings` (singleton `id = 1`, 16-hr default, GPay-only) + GPay columns on `guest_orders` |
+### Frontend Routes
+- **Public:** `/`, `/shop`, `/categories/:slug`, `/shop/:slug`, `/services`, `/book-service`, `/request-quotation`, `/track`, `/about`, `/contact`, `/faq`, `/privacy`, `/terms`
+- **Admin / Staff:** `/admin/login`, `/admin/forgot-password`, `/reset-password`, `/admin`, `/admin/operations` (`STAFF`/`ADMIN`), `/admin/products` (`ADMIN`), `/admin/assistant` (`ADMIN`), `/admin/settings` (`ADMIN`), `/admin/users` (`ADMIN`)
 
-> **Important:** Every table has `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` enabled so the public Supabase PostgREST anon key cannot read or write application data directly. All access goes through FastAPI.
-
----
-
-## Key Frontend Routes
-
-| Route | Access | Purpose |
-|---|---|---|
-| `/` | Public | Brand hero, services summary, live featured products |
-| `/shop`, `/categories/:slug` | Public | Filterable catalog with live stock badges |
-| `/shop/:slug` | Public | Product detail + **2-step Review & Confirm guest order** + dynamic **GPay** payment panel |
-| `/services`, `/services/:serviceSlug` | Public | Mobile/laptop repair & CCTV service overview |
-| `/book-service` | Public | 2-step Review & Confirm guest repair booking |
-| `/request-quotation` | Public | 2-step Review & Confirm guest CCTV inquiry |
-| `/track` | Public | Track `HT-REP-` / `HT-CCTV-` / `HT-ORD-` by ref + phone; GPay status & quotation acceptance |
-| `/about`, `/contact`, `/privacy`, `/terms` | Public | Live content driven by `business_settings` |
-| `/admin/login`, `/admin/forgot-password`, `/reset-password` | Pre-created Staff/Admin | Email/password login with 30-min idle timeout |
-| `/admin` | `ADMIN` / `STAFF` | Role-verified dashboard |
-| `/admin/products` | `ADMIN` | Category/product CRUD, stock adjustments, magic-byte image upload/delete |
-| `/admin/operations` | `ADMIN` / `STAFF` | Repair status updates, CCTV quotations, guest order status & **GPay UTR verification** |
-| `/admin/assistant` | `ADMIN` | Internal DB reports, ref/phone/keyword lookup, playbooks & FTS Knowledge Base CRUD |
-| `/admin/settings` | `ADMIN` | Dynamic phone, WhatsApp, email, address, HTTPS map URL, 16-hr schedule, GPay UPI, legal copy |
-| `/admin/users` | `ADMIN` | Grant/revoke `ADMIN` & `STAFF` roles (anti-lockout) and browse immutable `audit_logs` |
+### Key Backend Endpoints (`/api/v1`)
+- **Health:** `GET /health`, `GET /ready` (rate-limit exempt)
+- **Settings:** `GET /public/settings` · `GET/PATCH /admin/settings` (`ADMIN`, audited)
+- **Auth & RBAC:** `GET /auth/me` · `GET /admin/users`, `POST/DELETE /admin/users/{id}/roles`, `GET /admin/audit-logs` (`ADMIN`, anti-lockout, audited)
+- **Catalog:** `GET /categories`, `GET /products`, `GET /products/{slug}`, `GET /products/{id}/availability`, `GET /catalog/images/{id}` · `ADMIN` CRUD + `/admin/inventory/adjustments` + `/admin/products/{id}/images`
+- **Guest Services:** `POST /repairs`, `POST /cctv-requests`, `POST /orders/guest`, `POST /track`, `POST /quotations/{id}/accept`
+- **Staff Ops:** `GET/PATCH /staff/repairs...`, `GET/PATCH /staff/cctv-requests...`, `POST .../quotation`, `GET/PATCH /staff/orders...`, `PATCH /staff/orders/{id}/payment` (`STAFF`/`ADMIN`, audited)
+- **Assistant:** `GET /admin/assistant/overview`, `POST /admin/assistant/query`, `GET/POST/PATCH/DELETE /admin/assistant/knowledge...` (`ADMIN`)
 
 ---
 
-## Key Backend API Endpoints (`/api/v1`)
+## Security & Rate Limiting Highlights
 
-| Group | Method & Path | Auth | Notes |
-|---|---|---|---|
-| **Health** | `GET /health`, `GET /ready` | Public | Rate-limit exempt |
-| **Settings** | `GET /public/settings` | Public | Dynamic contact, 16-hr hours, GPay number/UPI, policies |
-| | `GET /admin/settings`, `PATCH /admin/settings` | `ADMIN` | Audited, `extra="forbid"`, HTTPS map URL & phone/UPI validation |
-| **Auth / RBAC** | `GET /auth/me` | Valid JWT + role | Returns active `ADMIN`/`STAFF` profile or `403` |
-| | `GET /admin/users`, `POST/DELETE /admin/users/{id}/roles`, `GET /admin/audit-logs` | `ADMIN` | Anti-lockout on last active `ADMIN`, audited |
-| **Catalog** | `GET /categories`, `GET /products`, `GET /products/{slug}`, `GET /products/{id}/availability`, `GET /catalog/images/{id}` | Public | `nosniff` image streaming by UUID |
-| | `POST/PATCH/DELETE /admin/products...`, `POST /admin/categories`, `POST /admin/inventory/adjustments`, `POST/DELETE /admin/products/{id}/images...` | `ADMIN` | Row-locked stock ledger, JPEG/PNG/WebP magic-byte ≤5 MB |
-| **Guest Services** | `POST /repairs`, `POST /cctv-requests`, `POST /orders/guest`, `POST /track`, `POST /quotations/{id}/accept` | Public | `confirmed: true`, server-calculated totals, `idempotency_key`, constant-time phone match |
-| **Staff Ops** | `GET /staff/repairs`, `PATCH /staff/repairs/{id}/status` | `STAFF`/`ADMIN` | Strict state machine + public/internal notes |
-| | `GET /staff/cctv-requests`, `PATCH /staff/cctv-requests/{id}/status`, `POST /staff/cctv-requests/{id}/quotation` | `STAFF`/`ADMIN` | Server-calculated quotation totals |
-| | `GET /staff/orders`, `PATCH /staff/orders/{id}/status`, `PATCH /staff/orders/{id}/payment` | `STAFF`/`ADMIN` | Manual GPay verification (`PENDING_VERIFICATION` / `VERIFIED` / `FAILED` / `REFUNDED`) + optional UTR, audited |
-| **Assistant** | `GET /admin/assistant/overview`, `POST /admin/assistant/query` | `ADMIN` | Zero external APIs; live DB + ref/phone/FTS lookup |
-| | `GET/POST/PATCH/DELETE /admin/assistant/knowledge...` | `ADMIN` | Auto-indexed PostgreSQL GIN `tsvector` knowledge base |
+- **Audited clean:** `pip-audit` (**0 vulns**), `npm audit --omit=dev` (**0 vulns**), Git secret scan (**clean**), **15/15 tables with RLS enabled**.
+- **Sliding-window rate limits** (`backend/app/core/rate_limit.py`, memory-bounded `max_keys=10_000`, ignores spoofed `X-Forwarded-For`):
+  - `POST /api/v1/track`: **15/min/IP**
+  - Guest submissions (`/repairs`, `/cctv-requests`, `/orders/guest`, `/quotations/*/accept`): **10/min/IP**
+  - `POST /api/v1/admin/assistant/query`: **40/min/IP**
+  - Admin/Staff writes (`/admin/*`, `/staff/*`): **60/min/IP**
+  - Public catalog & settings GETs: **120/min/IP** · Default: **180/min/IP** (`/health` & `/ready` exempt)
+- **Production hardening:** `/docs`, `/redoc`, `/openapi.json` return `404` when `APP_ENV=production`; HTTPS-only CORS allowlist; HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/*`, and strict CSP in `frontend/public/_headers`.
+- **Input & upload safety:** `extra="forbid"` rejects client-supplied totals/payment statuses; server computes integer paise totals; magic-byte validation blocks SVG/HTML/executables (JPEG/PNG/WebP ≤5 MB); UUID filenames prevent path traversal.
 
 ---
 
-## Local Setup & Environment Variables
+## Local Setup & Commands
 
-1. Copy environment templates (never commit real `.env` files):
+1. Copy `.env` templates (never commit real `.env` files):
    ```powershell
    Copy-Item backend\.env.example backend\.env
    Copy-Item frontend\.env.example frontend\.env
    ```
-2. Fill in your **DEV** Supabase credentials:
-   - **`backend/.env`**: `DATABASE_URL` (`postgresql+psycopg://...pooler...?sslmode=require`, URL-encode special password characters), `SUPABASE_URL`, `ALLOWED_ORIGINS=http://localhost:5173`. Do **not** place `SUPABASE_SECRET_KEY` unless actually needed.
-   - **`frontend/.env`**: `VITE_APP_ENV=development`, `VITE_API_BASE_URL=http://localhost:8000/api/v1`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` only — **never** `sb_secret_...`).
-3. Verify DB connectivity and apply migrations:
+2. Fill DEV Supabase values (`DATABASE_URL` with `sslmode=require`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` — **never** `sb_secret_...` in frontend).
+3. Migrate & bootstrap admin:
    ```powershell
    cd backend
    .venv\Scripts\python.exe -m app.scripts.check_db
    .venv\Scripts\alembic.exe upgrade head
-   .venv\Scripts\alembic.exe check
+   .venv\Scripts\python.exe -m app.scripts.grant_admin --user-id <UUID> --email <EMAIL> --role ADMIN
    ```
-4. Bootstrap the first `ADMIN` user (after creating the user in Supabase Auth → Users with public signups disabled):
-   ```powershell
-   cd backend
-   .venv\Scripts\python.exe -m app.scripts.grant_admin --user-id <SUPABASE_USER_UUID> --email <ADMIN_EMAIL> --role ADMIN
-   ```
-5. Run locally:
-   - **Backend (Windows — must use `SelectorEventLoop` for `psycopg 3` async):**
+4. Run locally:
+   - **Backend (Windows — uses `SelectorEventLoop` for `psycopg 3` async):**
      ```powershell
      cd backend
      .venv\Scripts\python.exe -c "import asyncio, selectors, uvicorn; config = uvicorn.Config('app.main:app', host='127.0.0.1', port=8000, reload=False); server = uvicorn.Server(config); asyncio.run(server.serve(), loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()))"
@@ -157,55 +157,42 @@ hi-tech-solutions/
      cd frontend
      npm run dev -- --port 5173
      ```
-   - Open `http://localhost:5173` (public site) or `http://localhost:5173/admin/login` (admin console).
 
 ---
 
-## Security & Rate Limiting Baseline
+## Testing & Quality Commands
 
-- **Sliding-window rate limiter (`backend/app/core/rate_limit.py`, memory-bounded `max_keys=10_000`):**
-  - `POST /api/v1/track`: **15 req/min/IP**
-  - Guest submissions (`/repairs`, `/cctv-requests`, `/orders/guest`, `/quotations/*/accept`): **10 req/min/IP**
-  - `POST /api/v1/admin/assistant/query`: **40 req/min/IP**
-  - Admin/Staff writes (`POST`/`PATCH`/`PUT`/`DELETE` on `/admin/*` & `/staff/*`): **60 req/min/IP**
-  - Public catalog & settings GETs: **120 req/min/IP**; default: **180 req/min/IP** (`/health` & `/ready` exempt)
-  - Returns `429 RATE_LIMITED` + `Retry-After`; ignores spoofed `X-Forwarded-For`.
-- **Auth & RBAC:** Asymmetric JWKS verification (`ES256`/`RS256`/`EdDSA`), deny-by-default PostgreSQL role lookup, anti-lockout on last active `ADMIN`, 30-min idle timeout on frontend.
-- **Data Integrity & Uploads:** `extra="forbid"` on request schemas, server-calculated integer paise pricing, idempotency keys, row-locked inventory reservation, constant-time phone comparison on `/track`, magic-byte image validation (blocks SVG/HTML/executables, ≤5 MB, UUID filenames, `nosniff`).
-- **Headers & Deployment Hardening:** FastAPI enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/*`, and HSTS in `uat`/`production`. Cloudflare Pages adds strict CSP, HSTS, and SPA routing via `frontend/public/_headers` and `frontend/public/_redirects`.
-
----
-
-## Verification & Testing Commands
+Full test case catalog: [docs/TEST-CASES.md](./docs/TEST-CASES.md).
 
 ```powershell
-# Backend
+# Backend (unit, security, E2E lifecycle, lint, strict types, audit)
 cd backend
 .venv\Scripts\ruff.exe format --check .
 .venv\Scripts\ruff.exe check .
 .venv\Scripts\mypy.exe app
 .venv\Scripts\pytest.exe --cov=app --cov-report=term-missing
+.venv\Scripts\pip-audit.exe --desc off
 
-# Frontend
+# Frontend (lint, typecheck, unit + E2E flow tests, build, audit)
 cd frontend
 npm run lint
 npm run typecheck
 npm test
 npm run build
+npm audit --omit=dev
 ```
 
 ---
 
-## Pre-Production Deployment Checklist
+## Direct Production Deployment (DEV → PROD, Free Tier)
 
-- [ ] Create separate **UAT** and **PROD** Supabase projects (never share DEV credentials) — see [docs/PHASE-10-DEPLOYMENT-GUIDE.md](./docs/PHASE-10-DEPLOYMENT-GUIDE.md).
-- [ ] Disable public signups in Supabase Auth; set Site URL and `/reset-password` redirect URL for each environment.
-- [ ] Create private `product-images` bucket in Supabase Storage and set `STORAGE_BACKEND=supabase` + server-only `SUPABASE_SECRET_KEY` on Render (local `backend/media/products/` remains the DEV default).
-- [ ] Configure `business_settings` in `/admin/settings` (real phone, address, exact 16-hr window, GPay number/UPI, GST, approved Privacy Notice & Terms) and enable `is_approved_for_public`.
-- [ ] Remove unused `SUPABASE_SECRET_KEY` from local `backend/.env` if not required and rotate any key ever pasted outside `.env`.
-- [ ] Deploy backend with [render.yaml](./render.yaml) and frontend to Cloudflare Pages; review CSP `connect-src` in `frontend/public/_headers` for the production API and Supabase URLs.
-- [ ] Verify automated PostgreSQL backups and run `pip-audit` + `npm audit` before launch.
+Since UAT is skipped, **DEV + PROD** fit within Supabase's **2 active free projects** limit. Follow the full checklist in [docs/PHASE-10-DEPLOYMENT-GUIDE.md](./docs/PHASE-10-DEPLOYMENT-GUIDE.md):
+
+1. **Supabase PROD project (`hitech-solutions-prod`):** Turn OFF public signups, create initial admin user, create private Storage bucket `product-images`, run `alembic upgrade head` & `grant_admin`.
+2. **Render (Backend API):** Deploy using [render.yaml](./render.yaml) with `APP_ENV=production`, `STORAGE_BACKEND=supabase`, server-only `SUPABASE_SECRET_KEY`, HTTPS `ALLOWED_ORIGINS`.
+3. **Cloudflare Pages (Frontend):** Root `frontend`, build `npm ci && npm run build`, output `dist`, public `VITE_*` vars only. Update `connect-src` in `frontend/public/_headers` with your live Render & Supabase URLs.
+4. **Go-Live Configuration:** Sign in at `https://<your-domain>/admin/login`, fill real phone/address/16-hr schedule/GPay UPI/legal text in **`/admin/settings`**, and execute `TC-MAN-01` through `TC-MAN-09` from [docs/TEST-CASES.md](./docs/TEST-CASES.md).
 
 ## Honest Data Policy
 
-No phone numbers, addresses, GSTINs, prices, stock counts, warranties, or legal policies are fabricated anywhere in the repository. Unset values display clear placeholders until configured by the owner in `/admin/settings`.
+No phone numbers, addresses, GSTINs, prices, stock counts, warranties, or legal policies are fabricated anywhere in the repository. Unset values display honest placeholders until entered by the owner in `/admin/settings`.

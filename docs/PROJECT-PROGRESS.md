@@ -5,13 +5,19 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Pre-UAT Readiness Bundle** — **COMPLETE** (pluggable Supabase Storage image adapter with local DEV fallback, `/admin/users` role & audit log UI, route code splitting, warning-free offline auth test, `render.yaml`, and `docs/PHASE-10-DEPLOYMENT-GUIDE.md`).
-- **Next Incomplete Phase:** **Phase 10 — UAT/PROD Provisioning & Go-Live** (create separate UAT/PROD Supabase projects, push to private GitHub repo, deploy Render + Cloudflare Pages, enter real contact/GPay details in `/admin/settings`).
+- **Last Completed Phase:** **Security Audit, E2E Test Suite, Master Test Cases & Direct-to-PROD README** — **COMPLETE** (`pip-audit` 0 vulns, `npm audit` 0 vulns, clean secret scan, 15/15 RLS migrations verified, backend + frontend E2E tests, `docs/TEST-CASES.md`, complete `README.md`).
+- **Next Incomplete Phase:** **Phase 10 — Owner Provisions Supabase PROD → Render → Cloudflare Pages** (skipping UAT per owner; DEV + PROD fit 2 free Supabase projects).
 - **No external AI keys or `pgvector` cost required.**
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Full Security Audit, E2E Testing, Master Test Cases & Direct-to-PROD README
+- Verified zero vulnerabilities via `pip-audit` (backend) and `npm audit --omit=dev` (frontend); verified zero tracked secrets / secret patterns and **15/15 Alembic migrations enable PostgreSQL RLS**.
+- Added backend E2E security & lifecycle suite (`backend/tests/e2e/test_full_lifecycle.py`): production hardening (`docs`/`redoc`/`openapi` → `404`, HSTS, strict HTTPS CORS, security headers), 22-route unauth `401` matrix, 10-route `STAFF` `403` matrix, guest tampering/unconfirmed `422`, and `413` body limit.
+- Added frontend E2E flow tests (`frontend/src/features/services/guest-flows.test.tsx`, `frontend/src/features/settings/DynamicPublicPages.test.tsx`).
+- Created `docs/TEST-CASES.md` (`TC-001`..`TC-045` + `TC-MAN-01`..`TC-MAN-09`), updated `README.md` with full technology stack table, architecture diagram, test suite guide, and direct DEV → PROD launch instructions, and aligned `docs/PHASE-10-DEPLOYMENT-GUIDE.md` and `docs/ROADMAP.md` to direct PROD (skipping UAT).
 
 ### 2026-12-23 — Pre-UAT Readiness Bundle (Storage Adapter, Users/Audit UI, Code Splitting, Render Blueprint)
 - Added pluggable `STORAGE_BACKEND` (`local` default for DEV, `supabase` for UAT/PROD) and `STORAGE_BUCKET_PRODUCTS` (`product-images`) in `backend/app/core/config.py` and `backend/app/modules/catalog/uploads.py`, keeping the bucket private (`supabase://` prefix streamed via FastAPI `GET /api/v1/catalog/images/{id}` with `nosniff`). Added `respx` unit tests in `backend/tests/unit/test_catalog.py`.

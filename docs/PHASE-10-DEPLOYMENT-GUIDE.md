@@ -1,6 +1,6 @@
-# Phase 10 — UAT & Production Deployment Guide (Free-Tier Ready)
+# Phase 10 — Production Deployment Guide (Direct DEV → PROD, Free-Tier Ready)
 
-Use **separate** Supabase projects, credentials, and URLs for **DEV**, **UAT**, and **PROD**. Never copy DEV `.env` values into UAT or PROD.
+> **Path chosen by owner:** Direct **DEV → PROD** (skipping separate UAT). This fits **Supabase Free's 2 active projects limit** (`hitech-solutions-dev` + `hitech-solutions-prod`) at ₹0/month. Never reuse DEV credentials or database URLs in PROD.
 
 ---
 
@@ -15,7 +15,7 @@ Use **separate** Supabase projects, credentials, and URLs for **DEV**, **UAT**, 
 
 ## 2. Supabase Setup (Repeat Separately for UAT & PROD)
 
-1. Create project (`hitech-solutions-uat`, later `hitech-solutions-prod`) in Mumbai (`ap-south-1`) or nearest region.
+1. Create project **`hitech-solutions-prod`** in Mumbai (`ap-south-1`) or nearest region.
 2. **Auth Hardening:**
    - Disable **Allow new users to sign up** (public signups OFF).
    - Enable email/password only (no Google OAuth, no Phone OTP).
@@ -47,7 +47,7 @@ Use **separate** Supabase projects, credentials, and URLs for **DEV**, **UAT**, 
 
 1. Connect your private GitHub repo to Render and select **[render.yaml](../render.yaml)** (or create a Web Service with Root Directory `backend`, Runtime `Docker`).
 2. Fill every `sync: false` environment variable in Render's dashboard:
-   - `APP_ENV`: `uat` (or `production`)
+   - `APP_ENV`: `production`
    - `APP_URL`: `https://<your-pages-domain>`
    - `API_URL`: `https://<your-render-service>.onrender.com`
    - `ALLOWED_ORIGINS`: `https://<your-pages-domain>` (comma-separated, **HTTPS only**, never `*`)
@@ -73,7 +73,7 @@ Use **separate** Supabase projects, credentials, and URLs for **DEV**, **UAT**, 
    - **Build command:** `npm ci && npm run build`
    - **Build output directory:** `dist`
 3. Environment variables (**public values only — never `SUPABASE_SECRET_KEY` or `DATABASE_URL`**):
-   - `VITE_APP_ENV`: `uat` (or `production`)
+   - `VITE_APP_ENV`: `production`
    - `VITE_API_BASE_URL`: `https://<your-render-service>.onrender.com/api/v1`
    - `VITE_SUPABASE_URL`: `https://<PROJECT_REF>.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY`: `sb_publishable_...`

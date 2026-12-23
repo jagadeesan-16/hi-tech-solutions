@@ -1,12 +1,21 @@
 """Shared pytest fixtures for backend unit tests."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import httpx
 import pytest
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+def isolate_settings_from_local_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Ensure unit tests never read a developer's real backend/.env file."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

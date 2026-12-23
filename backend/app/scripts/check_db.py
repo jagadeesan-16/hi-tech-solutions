@@ -8,6 +8,7 @@ Never prints DATABASE_URL, passwords, or secrets. Performs read-only queries onl
 """
 
 import asyncio
+import selectors
 import sys
 from dataclasses import dataclass
 
@@ -98,7 +99,13 @@ def format_result(result: DbCheckResult) -> str:
 
 
 def main() -> int:
-    result = asyncio.run(run_db_check(get_settings()))
+    if sys.platform == "win32":
+        result = asyncio.run(
+            run_db_check(get_settings()),
+            loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()),
+        )
+    else:
+        result = asyncio.run(run_db_check(get_settings()))
     print(format_result(result))
     return 0 if result.ok else 1
 

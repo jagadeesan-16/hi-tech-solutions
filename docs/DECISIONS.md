@@ -1,0 +1,36 @@
+# Architecture Decisions Log
+
+Non-secret record of approved architecture decisions, defaults, and deferred items. Never store secrets, tokens, passwords, or customer PII here.
+
+## Confirmed Decisions (2026-12-22)
+
+| ID | Decision | Rationale / Scope | Status | Approved By |
+|---|---|---|---|---|
+| DEC-001 | **Supabase Auth replaces independent Authlib Google OIDC + Argon2/session auth** | Supabase Auth owns Google OAuth (`openid`, `email`, `profile` only), email/password with email verification, password reset, and session issuance. Do not build duplicate FastAPI auth endpoints. | Approved | Owner (master instructions §21) |
+| DEC-002 | **Hosted Supabase PostgreSQL for DEV; separate UAT & PROD projects** | Local Docker PostgreSQL is optional for isolated tests only. Never share databases, keys, or OAuth clients across environments. | Approved | Owner (master instructions §21) |
+| DEC-003 | **Alembic owns application schema migrations** | Single source of truth for application PostgreSQL tables. Supabase CLI may be used for project linking/platform config only; no competing schema histories. | Approved | Owner (master instructions §21) |
+| DEC-004 | **FastAPI remains the trusted business API and RBAC authority** | Verifies Supabase JWT/JWKS cryptographically; derives `sub` from verified claims; resolves profile & `CUSTOMER`/`STAFF`/`ADMIN` role from application DB; enforces ownership on every service. Browser performs no privileged DB writes. | Approved | Owner (master instructions §21) |
+| DEC-005 | **GitHub Actions CI/CD, Cloudflare Pages (frontend), Render (API/worker)** | Protected `main` branch; separate `uat` and `production` environments; promote exact accepted artifact from UAT to PROD. | Approved | Owner (master instructions §21) |
+| DEC-006 | **Scoped ESLint override for shadcn/ui primitives** | Disabled `react-refresh/only-export-components` only for `frontend/src/components/ui/**/*.{ts,tsx}` to keep generated shadcn/ui components clean and upgradeable. | Local safe default | Engineering |
+| DEC-007 | **`useIsMobile` refactored to `useSyncExternalStore`** | Resolves React Hooks `set-state-in-effect` lint error with SSR-safe snapshot and zero cascading renders. | Local safe default | Engineering |
+| DEC-008 | **AI disabled by default (`AI_ENABLED=false`)** | LLM/embedding models configured via environment; no hardcoded model IDs; enabled only after Phase 6 eval and safety gates pass. | Approved | Owner (master instructions §3, §9) |
+| DEC-009 | **JWT/JWKS verification via `joserfc` (already in `.venv`)** | Strictly allows asymmetric algorithms (`ES256`, `RS256`, `EdDSA`), caches JWKS with throttled rotation refresh, validates `iss`/`aud`/`exp`/`sub` UUID, and fails closed. Keeps auth offline-testable without adding network dependencies. Revisit pinning `joserfc` directly or migrating to `pyjwt[crypto]` when removing `authlib`. | Local safe default | Engineering |
+| DEC-010 | **Public frontend shell uses honest placeholders** | Charcoal + emerald palette with verified contrast; zero fabricated prices, stock, contacts, warranties, or testimonials. Home displays real `GET /api/v1/health` status (gracefully `API Offline` when backend is stopped). | Local safe default | Engineering |
+
+## Deferred / Require Explicit Future Approval
+
+- **Phone OTP authentication** — deferred; do not configure or expose.
+- **Google API scopes beyond `openid`, `email`, `profile`** — not requested; separate review required.
+- **Online payments (e.g., Razorpay)** — Phase 8; requires policy and merchant approval.
+- **Email/SMS sending to real customers** — requires provider and owner approval.
+- **Paid plan upgrades** (Supabase, Cloudflare, Render, LLM, monitoring).
+- **Production Google OAuth client, domain/DNS, production deployment, and production migrations.**
+- **Public repository visibility** — keep GitHub repo private until owner approves.
+
+## Completed Cleanups
+
+- Removed superseded backend packages (`authlib`, `argon2-cffi`, `argon2-cffi-bindings`, `itsdangerous`) from `backend/pyproject.toml` and `backend/uv.lock`; declared `joserfc>=1.8.0` explicitly; switched to `[tool.uv] package = false` and removed starter `backend/src/`.
+
+## Pending Future Work
+
+- Install `@supabase/supabase-js` in `frontend/` (Phase 2).

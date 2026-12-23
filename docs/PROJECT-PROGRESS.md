@@ -1,0 +1,83 @@
+# Project Progress Tracker — HI-Tech Solutions
+
+Last updated: **2026-12-23**
+Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../HI-Tech-Solutions-Project-Instructions-UPDATED.md)
+
+## Quick Status
+
+- **Last Completed Phase:** **Phase 0 (Foundation, Tooling, FastAPI Skeleton, Frontend Shell, CI, Dependency Cleanup)** — **COMPLETE**.
+- **Next Incomplete Phase:** **Phase 1 — Supabase DEV Project, Hosted PostgreSQL, `pgvector`, Env Config & Connection Test**.
+- **Blocked On Owner Action:** Creating `hitech-solutions-dev` in Supabase and entering credentials directly into ignored local `backend/.env` and `frontend/.env` (neither file exists yet; never paste secrets in chat).
+
+---
+
+## Checkpoint Log
+
+### 2026-12-23 — Phase 0 Cleanup & Completion
+- Removed superseded backend auth packages (`authlib`, `argon2-cffi`, `argon2-cffi-bindings`, `itsdangerous`) from `backend/pyproject.toml` and `backend/uv.lock`.
+- Declared `joserfc>=1.8.0` explicitly and switched `backend/pyproject.toml` to `[tool.uv] package = false` (removed unused starter `backend/src/`).
+- Ran `uv lock --offline` and `uv sync --offline` cleanly (135 packages resolved; 5 uninstalled).
+- Verified `ruff format --check .` (20 files), `ruff check .`, `mypy app` (strict, 13 files), and `pytest --cov=app` (23/23 passed in 0.62s, 88% coverage).
+- Confirmed neither `backend/.env` nor `frontend/.env` exists locally yet (ready for owner Phase 1 setup).
+
+### 2026-12-22 — Inspection & Phase 0 Baseline
+- Read complete master instructions (748 lines).
+- Initialized Git repository on branch `main`.
+- Added root `.gitignore`, `.env.example`, `frontend/.env.example`, `backend/.env.example`.
+- Added `CLAUDE.md`, `README.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`.
+- Fixed 4 frontend ESLint errors (scoped override for shadcn/ui primitives; refactored `useIsMobile` to `useSyncExternalStore`).
+- Added frontend `typecheck`, `test`, `test:watch` scripts and Vitest setup.
+- Verified frontend `lint`, `typecheck`, `test`, `build` and backend `ruff`, `mypy`.
+
+### 2026-12-23 — Phase 0 Backend Skeleton, CI Workflow & Frontend Public Shell
+- **Backend modular monolith (`backend/app/`):**
+  - `app/core/config.py`: Pydantic v2 `Settings` with strict validation (no wildcard CORS, HTTPS enforced in `uat`/`production`, `postgresql+psycopg://` check, derived Supabase issuer/JWKS URLs, `AI_ENABLED=false` default, `SecretStr` wrapping).
+  - `app/core/logging.py`: structured JSON logging with `request_id` correlation and secret/bearer/JWT redaction.
+  - `app/core/errors.py`: standardized Section 8 error envelope (`{"error": {"code", "message", "requestId"}}`), catching `AppError`, `RequestValidationError`, `StarletteHTTPException`, and unexpected exceptions without leaking internals.
+  - `app/core/db.py`: SQLAlchemy 2.x async `DatabaseManager` with lazy engine creation, deterministic naming convention, and safe `check_readiness()` (`SELECT 1`).
+  - `app/core/security.py`: Supabase Auth JWT/JWKS verifier (`ES256`/`RS256`/`EdDSA` only, TTL cache + throttled rotation refresh, `iss`/`aud`/`exp`/`sub` UUID validation, fail-closed, never trusts `user_metadata` for roles) implemented with `joserfc`.
+  - `app/modules/health/router.py`: `GET /api/v1/health` and honest `GET /api/v1/ready` (`503 unconfigured` when `DATABASE_URL` is absent).
+  - `app/main.py`: FastAPI factory with strict CORS allowlist, security headers, HSTS in `uat`/`production`, request ID propagation, body size limit (`413`), and docs disabled in `production`.
+  - Placeholder packages: `app/ai/`, `app/worker/`.
+- **Migrations, container & CI:**
+  - `backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/script.py.mako` (Alembic single migration owner).
+  - `backend/Dockerfile` (non-root Python 3.13 + `uv`).
+  - `.github/workflows/ci.yml` (least-privilege `contents: read`; frontend & backend checks).
+- **Backend tests (`backend/tests/`):**
+  - Unit tests for config validation, health/readiness/CORS/headers, error envelope & log redaction, and ES256 JWT/JWKS verification (23 tests).
+  - Added `[tool.ruff]`, `[tool.mypy]` (`strict = true`), and `[tool.pytest.ini_options]` to `backend/pyproject.toml`.
+- **Frontend public shell (`frontend/`):**
+  - Updated `index.html` SEO metadata and `src/index.css` charcoal + emerald design tokens.
+  - Added `src/lib/env.ts` (Zod-validated public `VITE_*` config), `src/lib/api-client.ts` (typed fetch wrapper with Section 8 error envelope & distinct error kinds + Bearer token hook), `src/lib/query-client.ts`.
+  - Added responsive accessible layout (`MainLayout`, `SiteHeader` with mobile `Sheet` drawer, `SiteFooter`, skip link) and honest routes (`/`, `/shop`, `/shop/:slug`, `/categories/:slug`, `/services`, `/services/:serviceSlug`, `/book-service`, `/request-quotation`, `/about`, `/contact`, `/faq`, `/privacy`, `/terms`, 404). Zero fabricated prices, stock, contacts, or testimonials.
+  - Replaced Vite starter `App.tsx`; added `src/lib/api-client.test.ts` and updated `src/App.test.tsx`.
+
+---
+
+## Verified Commands & Results (2026-12-23)
+
+| Target | Command | Result |
+|---|---|---|
+| Backend format | `.\.venv\Scripts\ruff.exe format --check .` | **PASS** (20 files formatted) |
+| Backend lint | `.\.venv\Scripts\ruff.exe check .` | **PASS** (all checks passed) |
+| Backend types | `.\.venv\Scripts\mypy.exe app` | **PASS** (strict; 13 source files, 0 issues) |
+| Backend tests | `.\.venv\Scripts\pytest.exe --cov=app --cov-report=term-missing` | **PASS** (23/23 passed in 0.62s; **88% coverage**) |
+| Frontend lint | `npm run lint` | **PASS** (0 errors, 0 warnings) |
+| Frontend types | `npm run typecheck` | **PASS** |
+| Frontend tests | `npm test` | **PASS** (2 files, 4/4 tests passed) |
+| Frontend build | `npm run build` | **PASS** (built in 1.93s; main JS chunk 543.5 kB / 171.9 kB gzip — code-split as routes grow) |
+| Not yet run | `pip-audit`, `npm audit`, `alembic upgrade head` / `alembic check` | Requires network access / Phase 1 DEV DB |
+
+---
+
+## Pending Approvals / Next Steps
+
+1. **Phase 1 — Supabase DEV Setup (owner action required):**
+   - Create Supabase project `hitech-solutions-dev` in an India/nearby region (e.g., Mumbai `ap-south-1`).
+   - Copy `backend/.env.example` → `backend/.env` and `frontend/.env.example` → `frontend/.env`.
+   - Enter `DATABASE_URL` (URL-encoded password, `postgresql+psycopg://...sslmode=require`), `SUPABASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY` directly into those ignored local files (**never paste secrets in chat**).
+   - Notify the agent to run a read-only `SELECT 1` connectivity test via `GET /api/v1/ready`.
+2. **Phase 2 — Supabase Auth (after Phase 1):**
+   - Install `@supabase/supabase-js` in `frontend/`.
+   - Configure Google Cloud OAuth web client (`openid`, `email`, `profile` only) and enter credentials directly into Supabase Auth → Providers → Google.
+   - Build signup/login/verify/reset/Google OAuth UX in React.

@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
+import { BrandLogo } from './BrandLogo'
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-muted/40">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
         <div>
-          <p className="text-base font-semibold text-foreground">
-            HI-Tech <span className="text-primary">Solutions</span>
-          </p>
+          <Link to="/" className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <BrandLogo size="md" />
+          </Link>
           <p className="mt-2 max-w-xs text-sm text-muted-foreground">
             Mobile accessories, tempered glass, audio gear, mobile and laptop
             repairs, and CCTV installation and quotations.

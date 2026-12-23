@@ -49,7 +49,7 @@ export function HomePage() {
   return (
     <div>
       <section className="border-b border-border bg-secondary/40">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">Development Preview</Badge>
@@ -83,6 +83,16 @@ export function HomePage() {
                 Book Service
               </Link>
             </div>
+          </div>
+
+          <div className="hidden shrink-0 lg:flex lg:items-center lg:justify-center">
+            <img
+              src="/brand/logo.png"
+              alt="HI-Tech Solutions emblem"
+              width={224}
+              height={224}
+              className="size-56 rounded-full border border-border object-cover shadow-sm"
+            />
           </div>
         </div>
       </section>

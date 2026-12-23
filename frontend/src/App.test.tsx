@@ -21,6 +21,7 @@ describe('App shell', () => {
     ).toBeInTheDocument()
     expect(within(main).getByRole('link', { name: /shop accessories/i })).toBeInTheDocument()
     expect(within(main).getByRole('link', { name: /book service/i })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /hi-tech solutions logo/i }).length).toBeGreaterThanOrEqual(1)
     expect(await within(main).findByText('API Offline')).toBeInTheDocument()
   })
 })

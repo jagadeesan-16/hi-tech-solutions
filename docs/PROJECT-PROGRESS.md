@@ -13,6 +13,11 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-23 — Brand Logo & Favicon Integration
+- Processed owner-provided hexagonal HT emblem into crisp circular PNG assets: `frontend/public/brand/logo.png` (512×512), `frontend/public/apple-touch-icon.png` (180×180), and `frontend/public/favicon.png` (64×64), removing outer corner artifacts and bottom cropped text sliver.
+- Added reusable `frontend/src/components/layout/BrandLogo.tsx` and integrated across `SiteHeader.tsx` (desktop + mobile drawer), `SiteFooter.tsx`, `HomePage.tsx` hero, and `frontend/index.html` favicon/touch icon.
+- Updated `src/App.test.tsx` to assert logo renders; re-verified frontend lint, typecheck, test, and build.
+
 ### 2026-12-23 — Phase 0 Cleanup & Completion
 - Removed superseded backend auth packages (`authlib`, `argon2-cffi`, `argon2-cffi-bindings`, `itsdangerous`) from `backend/pyproject.toml` and `backend/uv.lock`.
 - Declared `joserfc>=1.8.0` explicitly and switched `backend/pyproject.toml` to `[tool.uv] package = false` (removed unused starter `backend/src/`).

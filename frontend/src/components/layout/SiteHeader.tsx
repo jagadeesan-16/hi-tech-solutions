@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BrandLogo } from './BrandLogo'
 import {
   Sheet,
   SheetContent,
@@ -27,9 +28,9 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/"
-          className="text-lg font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          HI-Tech <span className="text-primary">Solutions</span>
+          <BrandLogo size="md" />
         </Link>
 
         <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
@@ -74,7 +75,9 @@ export function SiteHeader() {
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader>
-                <SheetTitle>HI-Tech Solutions</SheetTitle>
+                <SheetTitle>
+                  <BrandLogo size="sm" />
+                </SheetTitle>
               </SheetHeader>
               <nav aria-label="Mobile navigation" className="mt-4 flex flex-col gap-1 px-4">
                 {NAV_ITEMS.map((item) => (

@@ -16,6 +16,7 @@ Non-secret record of approved architecture decisions, defaults, and deferred ite
 | DEC-008 | **AI disabled by default (`AI_ENABLED=false`)** | LLM/embedding models configured via environment; no hardcoded model IDs; enabled only after Phase 6 eval and safety gates pass. | Approved | Owner (master instructions §3, §9) |
 | DEC-009 | **JWT/JWKS verification via `joserfc` (already in `.venv`)** | Strictly allows asymmetric algorithms (`ES256`, `RS256`, `EdDSA`), caches JWKS with throttled rotation refresh, validates `iss`/`aud`/`exp`/`sub` UUID, and fails closed. Keeps auth offline-testable without adding network dependencies. Revisit pinning `joserfc` directly or migrating to `pyjwt[crypto]` when removing `authlib`. | Local safe default | Engineering |
 | DEC-010 | **Public frontend shell uses honest placeholders** | Charcoal + emerald palette with verified contrast; zero fabricated prices, stock, contacts, warranties, or testimonials. Home displays real `GET /api/v1/health` status (gracefully `API Offline` when backend is stopped). | Local safe default | Engineering |
+| DEC-011 | **Owner-provided company & website logo integrated** | Cropped the uploaded hexagonal green/black HT emblem into clean transparent circular PNGs (`frontend/public/brand/logo.png` 512px, `apple-touch-icon.png` 180px, `favicon.png` 64px) removing outer gray corner artifacts and bottom cropped text sliver. Used across header, mobile drawer, footer, hero, and browser favicon. | Approved | Owner (uploaded image 2026-12-23) |
 
 ## Deferred / Require Explicit Future Approval
 

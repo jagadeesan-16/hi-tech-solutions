@@ -5,13 +5,21 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 2 — Admin-Only Pre-Created Supabase Auth with Session Expiry** — code complete & verified locally; **no Google OAuth, no customer signup, no Phone OTP**. Public customers browse and place confirmed guest orders/bookings without login.
-- **Next Incomplete Phase:** **Phase 3 — FastAPI JWT/JWKS Verification (`GET /api/v1/auth/me`), `profiles`/`user_roles` (`ADMIN`/`STAFF`), Strict Admin RBAC & `audit_logs`**.
-- **Owner Action for Live Admin Login:** Disable public signups in Supabase Dashboard & pre-create your admin user ([PHASE-2-ADMIN-AUTH-SETUP.md](./PHASE-2-ADMIN-AUTH-SETUP.md)).
+- **Last Completed Phase:** **Phase 3 — FastAPI JWT/JWKS Auth, PostgreSQL `profiles` / `user_roles` (`ADMIN`/`STAFF`), Strict RBAC & `audit_logs`** — **COMPLETE** (Alembic migration `8776604d31fd` applied to Supabase DEV PostgreSQL `17.12` with RLS enabled and zero schema drift).
+- **Next Incomplete Phase:** **Phase 4 — Product Catalog, Categories, Inventory & Admin CRUD + Product Image Upload (plus Guest Browse/Order Review & Confirm foundation)**.
+- **One-Time Owner Step for Admin Console:** Grant your pre-created Supabase Auth user UUID the `ADMIN` role locally with `app.scripts.grant_admin` (never exposed over HTTP).
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Phase 3 Complete (Profiles, RBAC, Audit Log & Live Migration #1)
+- Added SQLAlchemy models (`Profile`, `UserRole`, `AuditLog`) in `backend/app/modules/auth/models.py` (`ADMIN`/`STAFF` only; deny by default).
+- Added Pydantic schemas with `extra="forbid"`, RBAC service (anti-lockout on last active `ADMIN`, redacted audit trail), FastAPI deps (`get_authorized_user`, `require_admin`, `require_staff_or_admin`), and endpoints: `GET /api/v1/auth/me`, `GET /api/v1/admin/users`, `POST/DELETE /api/v1/admin/users/{id}/roles`, `GET /api/v1/admin/audit-logs`.
+- Added local bootstrap CLI `backend/app/scripts/grant_admin.py` (no HTTP self-promotion).
+- Generated, reviewed, added **PostgreSQL RLS (`ENABLE ROW LEVEL SECURITY`)**, and applied Alembic migration `8776604d31fd` to hosted Supabase DEV PostgreSQL 17.12. Verified `alembic check`: **No new upgrade operations detected.**
+- Connected `AdminDashboardPage.tsx` to live `GET /api/v1/auth/me` with 401 session-expiry redirect, 403 deny-by-default guidance, and loading skeleton.
+- Added 8 security tests (`backend/tests/security/test_rbac.py`): backend **33/33 passed (80% coverage)**, `ruff` & `mypy --strict` (22 files) clean.
 
 ### 2026-12-23 — Architecture Pivot: Public Guest Ordering/Booking + Admin-Only Login with Session Expiry
 - Updated master instructions (§22) and `docs/DECISIONS.md` (`DEC-012`) to reflect owner's new model: public customers browse, check, confirm, and submit orders/repairs/CCTV requests without accounts; only pre-created `ADMIN`/`STAFF` accounts log in at `/admin/login`.

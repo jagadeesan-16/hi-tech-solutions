@@ -1,26 +1,41 @@
-import { Camera, Clock, LogOut, Package, ShieldCheck, Wrench } from 'lucide-react'
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { AlertTriangle, Camera, Clock, LogOut, Package, ShieldCheck, Wrench } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError, apiRequest } from '@/lib/api-client'
 import { useAuth } from './auth-context'
+
+interface AuthMeResponse {
+  id: string
+  email: string
+  full_name: string | null
+  roles: Array<'ADMIN' | 'STAFF'>
+  is_active: boolean
+  aal: string | null
+}
 
 const MODULES = [
   {
     title: 'Products & Images',
     description: 'Create/edit products, pricing, SKU, visibility, and upload product photos (Phase 4).',
     icon: Package,
+    adminOnly: true,
   },
   {
     title: 'Repairs & Orders',
     description: 'Review confirmed guest orders, repair bookings, status updates, and notes (Phase 4–5).',
     icon: Wrench,
+    adminOnly: false,
   },
   {
     title: 'CCTV & Quotations',
     description: 'Review site inquiries, prepare quotations, and track approvals (Phase 5).',
     icon: Camera,
+    adminOnly: false,
   },
 ]
 
@@ -29,18 +44,46 @@ export function AdminDashboardPage() {
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
 
+  const meQuery = useQuery({
+    queryKey: ['auth-me', user?.id],
+    queryFn: ({ signal }) => apiRequest<AuthMeResponse>('/auth/me', { authenticated: true, signal }),
+    enabled: Boolean(user),
+    retry: false,
+  })
+
+  // Auto-expire session if backend rejects the access token with 401.
+  useEffect(() => {
+    if (meQuery.error instanceof ApiError && meQuery.error.kind === 'unauthorized') {
+      void signOut('expired').then(() => {
+        navigate('/admin/login?reason=session_expired', { replace: true })
+      })
+    }
+  }, [meQuery.error, navigate, signOut])
+
   const handleSignOut = async () => {
     setSigningOut(true)
     await signOut('manual')
     navigate('/admin/login', { replace: true })
   }
 
+  const isForbidden = meQuery.error instanceof ApiError && meQuery.error.kind === 'forbidden'
+  const isOtherError =
+    meQuery.isError &&
+    !isForbidden &&
+    !(meQuery.error instanceof ApiError && meQuery.error.kind === 'unauthorized')
+
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge>Admin Session Active</Badge>
+            {meQuery.data ? (
+              meQuery.data.roles.map((role) => (
+                <Badge key={role}>{role}</Badge>
+              ))
+            ) : (
+              <Badge variant="outline">Verifying Role</Badge>
+            )}
             <Badge variant="outline" className="gap-1">
               <Clock className="size-3" aria-hidden="true" />
               <span>{idleTimeoutMinutes}m idle timeout</span>
@@ -50,7 +93,10 @@ export function AdminDashboardPage() {
             Admin Console
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Signed in as <span className="font-medium text-foreground">{user?.email ?? '—'}</span>
+            Signed in as{' '}
+            <span className="font-medium text-foreground">
+              {meQuery.data?.email ?? user?.email ?? '—'}
+            </span>
           </p>
         </div>
 
@@ -60,34 +106,79 @@ export function AdminDashboardPage() {
         </Button>
       </div>
 
-      <Card className="mt-8 border-primary/30 bg-accent/30">
-        <CardContent className="flex items-start gap-3 py-4 text-sm">
-          <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-          <p className="text-muted-foreground">
-            Server-side RBAC enforcement (verifying your <code className="text-foreground">ADMIN</code> /{' '}
-            <code className="text-foreground">STAFF</code> role in PostgreSQL plus audit logging)
-            connects in <strong className="text-foreground">Phase 3</strong>. Public customers browse
-            and place confirmed orders without logging in.
-          </p>
-        </CardContent>
-      </Card>
+      {meQuery.isLoading ? (
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <Skeleton className="h-36 rounded-xl" />
+          <Skeleton className="h-36 rounded-xl" />
+          <Skeleton className="h-36 rounded-xl" />
+        </div>
+      ) : isForbidden ? (
+        <Card className="mt-8 border-destructive/40 bg-destructive/5">
+          <CardHeader>
+            <div className="mb-1 inline-flex size-9 items-center justify-center rounded-md bg-destructive/15 text-destructive">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </div>
+            <CardTitle>Not authorized yet</CardTitle>
+            <CardDescription>
+              Your Supabase Auth session is valid, but FastAPI denied access because this account is
+              not mapped to an active <code className="text-foreground">ADMIN</code> or{' '}
+              <code className="text-foreground">STAFF</code> role in PostgreSQL.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              To grant the initial <code className="text-foreground">ADMIN</code> role locally, run:
+            </p>
+            <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 text-xs text-foreground">
+{`cd backend
+.venv\\Scripts\\python.exe -m app.scripts.grant_admin --user-id ${user?.id ?? '<USER_UUID>'} --email ${user?.email ?? '<EMAIL>'} --role ADMIN`}
+            </pre>
+          </CardContent>
+        </Card>
+      ) : isOtherError ? (
+        <Card className="mt-8 border-border">
+          <CardHeader>
+            <CardTitle>Could not verify permissions</CardTitle>
+            <CardDescription>
+              {meQuery.error instanceof Error
+                ? meQuery.error.message
+                : 'Unable to reach the backend API. Ensure FastAPI is running on port 8000.'}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : meQuery.data ? (
+        <>
+          <Card className="mt-8 border-primary/30 bg-accent/30">
+            <CardContent className="flex items-start gap-3 py-4 text-sm">
+              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+              <p className="text-muted-foreground">
+                Verified by FastAPI against PostgreSQL (<code className="text-foreground">/api/v1/auth/me</code>).
+                All role mutations are audited in <code className="text-foreground">audit_logs</code>.
+              </p>
+            </CardContent>
+          </Card>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        {MODULES.map((mod) => {
-          const Icon = mod.icon
-          return (
-            <Card key={mod.title}>
-              <CardHeader>
-                <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                  <Icon className="size-5" aria-hidden="true" />
-                </div>
-                <CardTitle>{mod.title}</CardTitle>
-                <CardDescription>{mod.description}</CardDescription>
-              </CardHeader>
-            </Card>
-          )
-        })}
-      </div>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {MODULES.map((mod) => {
+              const Icon = mod.icon
+              const restricted = mod.adminOnly && !meQuery.data.roles.includes('ADMIN')
+              return (
+                <Card key={mod.title} className={restricted ? 'opacity-60' : undefined}>
+                  <CardHeader>
+                    <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </div>
+                    <CardTitle>{mod.title}</CardTitle>
+                    <CardDescription>
+                      {restricted ? 'Requires ADMIN role.' : mod.description}
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              )
+            })}
+          </div>
+        </>
+      ) : null}
     </section>
   )
 }

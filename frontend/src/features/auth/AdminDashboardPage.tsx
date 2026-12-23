@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Camera, Clock, LogOut, Package, ShieldCheck, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,21 +21,24 @@ interface AuthMeResponse {
 const MODULES = [
   {
     title: 'Products & Images',
-    description: 'Create/edit products, pricing, SKU, visibility, and upload product photos (Phase 4).',
+    description: 'Create/edit products, pricing, SKU, visibility, stock adjustments, and upload product photos.',
     icon: Package,
     adminOnly: true,
+    to: '/admin/products',
   },
   {
     title: 'Repairs & Orders',
-    description: 'Review confirmed guest orders, repair bookings, status updates, and notes (Phase 4–5).',
+    description: 'Review confirmed guest orders, repair bookings, status updates, and notes (Phase 5).',
     icon: Wrench,
     adminOnly: false,
+    to: null,
   },
   {
     title: 'CCTV & Quotations',
     description: 'Review site inquiries, prepare quotations, and track approvals (Phase 5).',
     icon: Camera,
     adminOnly: false,
+    to: null,
   },
 ]
 
@@ -162,8 +165,16 @@ export function AdminDashboardPage() {
             {MODULES.map((mod) => {
               const Icon = mod.icon
               const restricted = mod.adminOnly && !meQuery.data.roles.includes('ADMIN')
-              return (
-                <Card key={mod.title} className={restricted ? 'opacity-60' : undefined}>
+              const cardContent = (
+                <Card
+                  className={
+                    restricted
+                      ? 'h-full opacity-60'
+                      : mod.to
+                        ? 'h-full transition-colors hover:border-primary/50'
+                        : 'h-full'
+                  }
+                >
                   <CardHeader>
                     <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground">
                       <Icon className="size-5" aria-hidden="true" />
@@ -175,6 +186,14 @@ export function AdminDashboardPage() {
                   </CardHeader>
                 </Card>
               )
+              if (mod.to && !restricted) {
+                return (
+                  <Link key={mod.title} to={mod.to} className="focus-visible:outline-none">
+                    {cardContent}
+                  </Link>
+                )
+              }
+              return <div key={mod.title}>{cardContent}</div>
             })}
           </div>
         </>

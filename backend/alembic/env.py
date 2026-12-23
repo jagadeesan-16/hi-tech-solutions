@@ -17,6 +17,7 @@ from alembic import context
 from app.core.config import get_settings
 from app.core.db import Base
 from app.modules.auth import models as _auth_models  # noqa: F401
+from app.modules.catalog import models as _catalog_models  # noqa: F401
 
 config = context.config
 

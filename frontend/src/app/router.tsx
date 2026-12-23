@@ -5,7 +5,9 @@ import { AdminLoginPage } from '@/features/auth/AdminLoginPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
-import { CatalogPlaceholderPage } from '@/routes/CatalogPlaceholderPage'
+import { AdminProductsPage } from '@/features/catalog/AdminProductsPage'
+import { ProductDetailPage } from '@/features/catalog/ProductDetailPage'
+import { ShopPage } from '@/features/catalog/ShopPage'
 import { HomePage } from '@/routes/HomePage'
 import { InfoPage, NotFoundPage } from '@/routes/InfoPage'
 import { ServicesPage } from '@/routes/ServicesPage'
@@ -15,9 +17,9 @@ export const router = createBrowserRouter([
     element: <MainLayout />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/shop', element: <CatalogPlaceholderPage /> },
-      { path: '/shop/:slug', element: <CatalogPlaceholderPage /> },
-      { path: '/categories/:slug', element: <CatalogPlaceholderPage /> },
+      { path: '/shop', element: <ShopPage /> },
+      { path: '/shop/:slug', element: <ProductDetailPage /> },
+      { path: '/categories/:slug', element: <ShopPage /> },
       { path: '/services', element: <ServicesPage /> },
       { path: '/services/:serviceSlug', element: <ServicesPage /> },
       {
@@ -98,6 +100,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <AdminDashboardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/admin/products',
+        element: (
+          <ProtectedRoute>
+            <AdminProductsPage />
           </ProtectedRoute>
         ),
       },

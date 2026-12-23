@@ -10,6 +10,12 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  fetchPublicProducts,
+  formatPriceINR,
+  getAvailabilityMeta,
+  resolveImageUrl,
+} from '@/features/catalog/catalog-api'
 import { fetchApiHealth } from '@/lib/api-client'
 
 const OFFERINGS = [
@@ -43,6 +49,12 @@ export function HomePage() {
   const healthQuery = useQuery({
     queryKey: ['api-health'],
     queryFn: ({ signal }) => fetchApiHealth(signal),
+    retry: false,
+  })
+
+  const featuredQuery = useQuery({
+    queryKey: ['public-products', { featured: true, limit: 4 }],
+    queryFn: ({ signal }) => fetchPublicProducts({ featured: true, limit: 4 }, signal),
     retry: false,
   })
 
@@ -96,6 +108,57 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {featuredQuery.data && featuredQuery.data.items.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                Featured Products
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Live pricing and availability from our catalog.
+              </p>
+            </div>
+            <Link to="/shop" className="text-sm font-medium text-primary hover:underline">
+              View all
+            </Link>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {featuredQuery.data.items.map((product) => {
+              const img = product.images[0]
+              const badge = getAvailabilityMeta(product.availability)
+              return (
+                <Link key={product.id} to={`/shop/${product.slug}`} className="group">
+                  <Card className="flex h-full flex-col overflow-hidden transition-colors group-hover:border-primary/50">
+                    <div className="aspect-square bg-muted">
+                      {img ? (
+                        <img
+                          src={resolveImageUrl(img.url)}
+                          alt={img.alt_text ?? product.name}
+                          className="size-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : null}
+                    </div>
+                    <CardContent className="flex flex-1 flex-col justify-between gap-2 p-4">
+                      <p className="line-clamp-2 text-sm font-semibold text-foreground">
+                        {product.name}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-foreground">
+                          {formatPriceINR(product.price_paise)}
+                        </span>
+                        <Badge variant={badge.variant}>{badge.label}</Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="max-w-xl">

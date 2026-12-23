@@ -5,13 +5,21 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 3 — FastAPI JWT/JWKS Auth, PostgreSQL `profiles` / `user_roles` (`ADMIN`/`STAFF`), Strict RBAC & `audit_logs`** — **COMPLETE** (Alembic migration `8776604d31fd` applied to Supabase DEV PostgreSQL `17.12` with RLS enabled and zero schema drift).
-- **Next Incomplete Phase:** **Phase 4 — Product Catalog, Categories, Inventory & Admin CRUD + Product Image Upload (plus Guest Browse/Order Review & Confirm foundation)**.
-- **One-Time Owner Step for Admin Console:** Grant your pre-created Supabase Auth user UUID the `ADMIN` role locally with `app.scripts.grant_admin` (never exposed over HTTP).
+- **Last Completed Phase:** **Phase 4 — Product Catalog, Categories, Inventory Ledger, Admin CRUD + Image Upload & Public Storefront** — **COMPLETE** (Alembic migration `33d4afd39a45` applied to Supabase DEV PostgreSQL `17.12` with RLS enabled and zero schema drift).
+- **Next Incomplete Phase:** **Phase 5 — Guest Repair Booking, CCTV Requests, Quotations & Confirmed Order Requests (with mandatory Review & Confirm step), Notifications & Outbox**.
+- **One-Time Owner Step for Admin Console:** Grant your pre-created Supabase Auth user UUID the `ADMIN` role locally with `app.scripts.grant_admin` so you can add products and upload photos at `/admin/products`.
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Phase 4 Complete (Catalog, Inventory, Image Uploads & Storefront)
+- Added SQLAlchemy models (`Category`, `Product`, `ProductImage`, `InventoryMovement`) with integer `price_paise` (no floats), non-negative checks, and immutable inventory ledger.
+- Added magic-byte image validation (`JPEG`/`PNG`/`WebP` only, ≤5 MB, blocks SVG/HTML/executables, UUID filenames, path-traversal protection) in `backend/app/modules/catalog/uploads.py`.
+- Added public endpoints (`/api/v1/categories`, `/api/v1/products`, `/api/v1/products/{slug}`, `/api/v1/products/{id}/availability`, `/api/v1/catalog/images/{id}`) and `ADMIN`-only endpoints (`/api/v1/admin/categories`, `/api/v1/admin/products`, archive `DELETE`, row-locked `/api/v1/admin/inventory/adjustments`, multipart image upload/delete).
+- Generated, reviewed, added **PostgreSQL RLS**, and applied Alembic migration `33d4afd39a45` to Supabase DEV PostgreSQL 17.12; `alembic check`: **No new upgrade operations detected.**
+- Built live frontend `ShopPage` (`/shop`, `/categories/:slug`), `ProductDetailPage` (`/shop/:slug`), live Featured Products on `HomePage`, and `AdminProductsPage` (`/admin/products`) with direct product CRUD, category creation, stock adjustment dialog, and image upload/delete.
+- Added backend unit/security tests (`test_catalog.py` — 38/38 passed) and frontend tests (`catalog-api.test.ts`).
 
 ### 2026-12-23 — Phase 3 Complete (Profiles, RBAC, Audit Log & Live Migration #1)
 - Added SQLAlchemy models (`Profile`, `UserRole`, `AuditLog`) in `backend/app/modules/auth/models.py` (`ADMIN`/`STAFF` only; deny by default).

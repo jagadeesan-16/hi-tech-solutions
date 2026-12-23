@@ -16,6 +16,7 @@ from app.core.errors import ErrorCode, error_response, register_exception_handle
 from app.core.logging import configure_logging, request_id_ctx
 from app.core.security import SupabaseJWTVerifier
 from app.modules.auth.router import admin_router, auth_router
+from app.modules.catalog.router import admin_catalog_router, catalog_router
 from app.modules.health.router import router as health_router
 
 logger = logging.getLogger(__name__)
@@ -79,7 +80,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content_length = request.headers.get("content-length")
             if content_length is not None:
                 try:
-                    if int(content_length) > cfg.max_request_body_bytes:
+                    # Allow up to 6 MB specifically on multipart image upload routes; 1 MB everywhere else.
+                    limit_bytes = 6_291_456 if request.url.path.endswith("/images") else cfg.max_request_body_bytes
+                    if int(content_length) > limit_bytes:
                         resp: Response = error_response(
                             code=ErrorCode.PAYLOAD_TOO_LARGE,
                             message="Request body exceeds the allowed limit.",
@@ -119,6 +122,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(health_router)
     api_v1.include_router(auth_router)
     api_v1.include_router(admin_router)
+    api_v1.include_router(catalog_router)
+    api_v1.include_router(admin_catalog_router)
     app.include_router(api_v1)
 
     return app

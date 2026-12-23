@@ -28,17 +28,17 @@ const MODULES = [
   },
   {
     title: 'Repairs & Orders',
-    description: 'Review confirmed guest orders, repair bookings, status updates, and notes (Phase 5).',
+    description: 'Review confirmed guest orders, repair bookings, status updates, and technician notes.',
     icon: Wrench,
     adminOnly: false,
-    to: null,
+    to: '/admin/operations',
   },
   {
     title: 'CCTV & Quotations',
-    description: 'Review site inquiries, prepare quotations, and track approvals (Phase 5).',
+    description: 'Review site inquiries, issue formal quotations, and track approvals.',
     icon: Camera,
     adminOnly: false,
-    to: null,
+    to: '/admin/operations',
   },
 ]
 

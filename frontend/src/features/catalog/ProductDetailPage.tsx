@@ -1,10 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Package } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Loader2, Package } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  submitGuestOrder,
+  type GuestOrderPublicSummary,
+} from '@/features/services/services-api'
 import {
   fetchPublicProduct,
   formatPriceINR,
@@ -15,6 +21,19 @@ import {
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
   const [selectedIndex, setSelectedIndex] = useState(0)
+
+  const [orderStep, setOrderStep] = useState<'idle' | 'form' | 'confirm' | 'done'>('idle')
+  const [qty, setQty] = useState('1')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [address, setAddress] = useState('')
+  const [notes, setNotes] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [orderError, setOrderError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<GuestOrderPublicSummary | null>(null)
+  const [idempotencyKey, setIdempotencyKey] = useState('')
 
   const productQuery = useQuery({
     queryKey: ['public-product', slug],
@@ -51,6 +70,56 @@ export function ProductDetailPage() {
   const product = productQuery.data
   const badge = getAvailabilityMeta(product.availability)
   const activeImage = product.images[selectedIndex] ?? product.images[0]
+  const canOrder = product.availability !== 'out_of_stock'
+  const parsedQty = Math.max(1, Number.parseInt(qty, 10) || 1)
+  const estimatedTotalPaise = product.price_paise * parsedQty
+
+  const startOrder = () => {
+    setOrderError(null)
+    setConfirmed(false)
+    setIdempotencyKey(crypto.randomUUID())
+    setOrderStep('form')
+  }
+
+  const goToConfirm = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (parsedQty < 1 || parsedQty > 50 || name.trim().length < 2 || phone.trim().length < 10 || address.trim().length < 8) {
+      setOrderError('Please complete quantity, name, valid phone, and delivery address.')
+      return
+    }
+    setOrderError(null)
+    setConfirmed(false)
+    setOrderStep('confirm')
+  }
+
+  const confirmAndPlaceOrder = async () => {
+    if (!confirmed) {
+      setOrderError('Please confirm your order before submitting.')
+      return
+    }
+    setOrderError(null)
+    setSubmitting(true)
+    try {
+      const result = await submitGuestOrder({
+        product_id: product.id,
+        quantity: parsedQty,
+        customer_name: name.trim(),
+        customer_phone: phone.trim(),
+        customer_email: email.trim() || null,
+        delivery_address: address.trim(),
+        notes: notes.trim() || null,
+        idempotency_key: idempotencyKey || crypto.randomUUID(),
+        confirmed: true,
+      })
+      setCreatedOrder(result)
+      setOrderStep('done')
+      void productQuery.refetch()
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Could not place order.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
@@ -135,17 +204,120 @@ export function ProductDetailPage() {
             </div>
           ) : null}
 
-          <div className="pt-2">
-            <Link
-              to="/contact"
-              className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              Inquire / Order Info
-            </Link>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Guest order placement with Review &amp; Confirm step connects in Phase 5/8.
-            </p>
-          </div>
+          {orderStep === 'idle' ? (
+            <div className="pt-2">
+              <Button disabled={!canOrder} onClick={startOrder} className="h-10 px-6">
+                {canOrder ? 'Order Now (No Login)' : 'Out of Stock'}
+              </Button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                You will review and confirm your order details and server-calculated total before submitting.
+              </p>
+            </div>
+          ) : orderStep === 'done' && createdOrder ? (
+            <Card className="border-primary/40 bg-accent/30">
+              <CardHeader>
+                <div className="mb-1 inline-flex size-9 items-center justify-center rounded-full bg-accent text-primary">
+                  <CheckCircle2 className="size-5" aria-hidden="true" />
+                </div>
+                <CardTitle>Order Request Confirmed</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p className="font-mono text-xl font-bold text-foreground">
+                  {createdOrder.reference_no}
+                </p>
+                <p className="text-muted-foreground">
+                  {createdOrder.quantity} × {createdOrder.product_name} ={' '}
+                  <strong className="text-foreground">{formatPriceINR(createdOrder.total_paise)}</strong>
+                </p>
+                <Link
+                  to={`/track?ref=${encodeURIComponent(createdOrder.reference_no)}`}
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  Track Order
+                </Link>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  {orderStep === 'form' ? 'Step 1 of 2 — Order Details' : 'Step 2 of 2 — Review & Confirm Order'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {orderError ? (
+                  <p role="alert" className="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {orderError}
+                  </p>
+                ) : null}
+
+                {orderStep === 'form' ? (
+                  <form onSubmit={goToConfirm} className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label htmlFor="o-qty" className="text-xs font-medium">Quantity *</label>
+                        <Input id="o-qty" type="number" min={1} max={50} required value={qty} onChange={(e) => setQty(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="o-phone" className="text-xs font-medium">Phone *</label>
+                        <Input id="o-phone" required placeholder="10-digit mobile" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="o-name" className="text-xs font-medium">Full Name *</label>
+                      <Input id="o-name" required value={name} onChange={(e) => setName(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="o-email" className="text-xs font-medium">Email (optional)</label>
+                      <Input id="o-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="o-addr" className="text-xs font-medium">Delivery / Pickup Address *</label>
+                      <textarea
+                        id="o-addr"
+                        required
+                        rows={2}
+                        minLength={8}
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="o-notes" className="text-xs font-medium">Notes (optional)</label>
+                      <Input id="o-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <Button type="button" variant="outline" onClick={() => setOrderStep('idle')}>Cancel</Button>
+                      <Button type="submit" className="flex-1">Review &amp; Confirm</Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-3 text-sm">
+                    <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1">
+                      <p><strong>{product.name}</strong> × {parsedQty}</p>
+                      <p className="text-base font-bold text-foreground">
+                        Total: {formatPriceINR(estimatedTotalPaise)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{name} • {phone}</p>
+                      <p className="text-xs text-muted-foreground">{address}</p>
+                    </div>
+                    <label className="flex items-start gap-2 text-xs">
+                      <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                      <span>I confirm this order request. Final total is calculated by the server.</span>
+                    </label>
+                    <div className="flex gap-2">
+                      <Button variant="outline" onClick={() => setOrderStep('form')} disabled={submitting}>Edit</Button>
+                      <Button className="flex-1" disabled={!confirmed || submitting} onClick={() => void confirmAndPlaceOrder()}>
+                        {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                        <span>Confirm &amp; Place Order</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </section>

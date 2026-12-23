@@ -8,6 +8,10 @@ import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { AdminProductsPage } from '@/features/catalog/AdminProductsPage'
 import { ProductDetailPage } from '@/features/catalog/ProductDetailPage'
 import { ShopPage } from '@/features/catalog/ShopPage'
+import { BookRepairPage } from '@/features/services/BookRepairPage'
+import { RequestQuotationPage } from '@/features/services/RequestQuotationPage'
+import { StaffOperationsPage } from '@/features/services/StaffOperationsPage'
+import { TrackRequestPage } from '@/features/services/TrackRequestPage'
 import { HomePage } from '@/routes/HomePage'
 import { InfoPage, NotFoundPage } from '@/routes/InfoPage'
 import { ServicesPage } from '@/routes/ServicesPage'
@@ -22,26 +26,9 @@ export const router = createBrowserRouter([
       { path: '/categories/:slug', element: <ShopPage /> },
       { path: '/services', element: <ServicesPage /> },
       { path: '/services/:serviceSlug', element: <ServicesPage /> },
-      {
-        path: '/book-service',
-        element: (
-          <InfoPage
-            badge="Phase 5 — Guest Service Booking"
-            title="Book a mobile or laptop repair"
-            description="Submit repair requests directly with no login required — every request includes a mandatory Review & Confirm step before submission and a reference ticket number. No repair price or turnaround is quoted before inspection."
-          />
-        ),
-      },
-      {
-        path: '/request-quotation',
-        element: (
-          <InfoPage
-            badge="Phase 5 — Guest CCTV Quotations"
-            title="Request a CCTV quotation"
-            description="Submit CCTV site inquiries directly with no account needed, confirm your details before submitting, and track via your quotation reference."
-          />
-        ),
-      },
+      { path: '/book-service', element: <BookRepairPage /> },
+      { path: '/request-quotation', element: <RequestQuotationPage /> },
+      { path: '/track', element: <TrackRequestPage /> },
       {
         path: '/about',
         element: (
@@ -108,6 +95,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <AdminProductsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/admin/operations',
+        element: (
+          <ProtectedRoute>
+            <StaffOperationsPage />
           </ProtectedRoute>
         ),
       },

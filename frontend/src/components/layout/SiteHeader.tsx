@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { to: '/services', label: 'Services' },
   { to: '/book-service', label: 'Book Service' },
   { to: '/request-quotation', label: 'Quotation' },
+  { to: '/track', label: 'Track' },
   { to: '/contact', label: 'Contact' },
 ]
 

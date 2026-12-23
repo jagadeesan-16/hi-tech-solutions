@@ -18,6 +18,7 @@ from app.core.security import SupabaseJWTVerifier
 from app.modules.auth.router import admin_router, auth_router
 from app.modules.catalog.router import admin_catalog_router, catalog_router
 from app.modules.health.router import router as health_router
+from app.modules.services.router import services_router, staff_services_router
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(admin_router)
     api_v1.include_router(catalog_router)
     api_v1.include_router(admin_catalog_router)
+    api_v1.include_router(services_router)
+    api_v1.include_router(staff_services_router)
     app.include_router(api_v1)
 
     return app

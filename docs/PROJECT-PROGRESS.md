@@ -5,13 +5,20 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 4 — Product Catalog, Categories, Inventory Ledger, Admin CRUD + Image Upload & Public Storefront** — **COMPLETE** (Alembic migration `33d4afd39a45` applied to Supabase DEV PostgreSQL `17.12` with RLS enabled and zero schema drift).
-- **Next Incomplete Phase:** **Phase 5 — Guest Repair Booking, CCTV Requests, Quotations & Confirmed Order Requests (with mandatory Review & Confirm step), Notifications & Outbox**.
-- **One-Time Owner Step for Admin Console:** Grant your pre-created Supabase Auth user UUID the `ADMIN` role locally with `app.scripts.grant_admin` so you can add products and upload photos at `/admin/products`.
+- **Last Completed Phase:** **Phase 5 — Guest Repair Booking, CCTV Inquiries & Quotations, Confirmed Guest Orders, Safe Reference Tracking, Staff/Admin Operations Console & Outbox** — **COMPLETE** (Alembic migration `cae77a4c2695` applied to Supabase DEV PostgreSQL `17.12` with RLS enabled on all 6 tables and zero schema drift). **First UAT candidate ready!**
+- **Next Incomplete Phase:** **Phase 6 — AI Assistant with RAG & Reference-Verified Ticket Status** *(keep `AI_ENABLED=false` until owner configures LLM provider/budget & safety evals pass; enable `pgvector` extension in Supabase first)*.
+- **Owner Note:** Test adding a product/photo at `/admin/products`, submitting a confirmed repair/CCTV/order as a guest, tracking it at `/track`, and managing it at `/admin/operations`.
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Phase 5 Complete (Guest Workflows, Review & Confirm, Tracking, Staff Ops & Outbox)
+- Added SQLAlchemy models (`RepairRequest`, `RepairStatusHistory`, `CctvRequest`, `Quotation`, `GuestOrder`, `OutboxEvent`) with server-snapshotted pricing, `idempotency_key`, and transactional outbox.
+- Enforced strict server-side state machines, `confirmed: Literal[True]` on all guest submissions, constant-time phone verification on `/track`, `extra="forbid"` (blocks client-supplied `total_paise`), row-locked inventory reservation, and `STAFF`/`ADMIN` RBAC on `/api/v1/staff/*`.
+- Generated, reviewed, added **PostgreSQL RLS**, and applied Alembic migration `cae77a4c2695` to Supabase DEV PostgreSQL 17.12; `alembic check`: **No new upgrade operations detected.**
+- Built frontend 2-step **Review & Confirm** flows (`BookRepairPage`, `RequestQuotationPage`, `ProductDetailPage` guest order), `TrackRequestPage` (`/track` with quotation acceptance confirmation), and `StaffOperationsPage` (`/admin/operations`).
+- Backend tests: **43/43 passed**, `ruff` & `mypy --strict` (33 files) clean.
 
 ### 2026-12-23 — Phase 4 Complete (Catalog, Inventory, Image Uploads & Storefront)
 - Added SQLAlchemy models (`Category`, `Product`, `ProductImage`, `InventoryMovement`) with integer `price_paise` (no floats), non-negative checks, and immutable inventory ledger.

@@ -5,13 +5,20 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 0 (Foundation, Tooling, FastAPI Skeleton, Frontend Shell, CI, Dependency Cleanup)** — **COMPLETE**.
-- **Next Incomplete Phase:** **Phase 1 — Supabase DEV Project, Hosted PostgreSQL, `pgvector`, Env Config & Connection Test**.
-- **Blocked On Owner Action:** Creating `hitech-solutions-dev` in Supabase and entering credentials directly into ignored local `backend/.env` and `frontend/.env` (neither file exists yet; never paste secrets in chat).
+- **Last Completed Phase:** **Phase 1 — Supabase DEV Project, Hosted PostgreSQL & Environment Verification** — **COMPLETE** (PostgreSQL `17.12` connected over TLS via `postgresql+psycopg://`; `pgvector` extension not enabled yet — enable before Phase 6).
+- **Next Incomplete Phase:** **Phase 2 — Supabase Auth (Google OAuth + Email/Password, Verification, Recovery, React Auth UX)**.
+- **Blocked On:** Nothing for local `@supabase/supabase-js` integration; Google OAuth sign-in requires configuring the Google Cloud OAuth web client (`openid`, `email`, `profile` only) and redirect allowlist in Supabase Dashboard.
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Phase 1 Complete (Supabase DEV Connected)
+- Verified read-only connection to hosted Supabase PostgreSQL **17.12** via `app.scripts.check_db` (`Environment: development`, `Database: connected`, `pgvector: not enabled yet`, TLS `sslmode=require`).
+- Verified `frontend/.env` contains valid public `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`, **not** `sb_secret_...`).
+- Caught and resolved an earlier accidental `sb_secret_...` placement in `frontend/.env` before any build, commit, or exposure; recommended rotating that secret key in Supabase as hygiene.
+- Fixed Windows `psycopg 3` async event loop (`SelectorEventLoop` in `check_db.py` and `alembic/env.py`) and isolated unit tests from local `.env` (`90d04a2`).
+- Confirmed both `backend/.env` and `frontend/.env` remain strictly gitignored.
 
 ### 2026-12-23 — Phase 1 Read-Only DB Verifier & Setup Checklist
 - Committed owner-provided brand logo & favicon changes (`95fa645`).

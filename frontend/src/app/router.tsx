@@ -1,5 +1,12 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { MainLayout } from '@/components/layout/MainLayout'
+import { AccountPage } from '@/features/auth/AccountPage'
+import { AuthCallbackPage } from '@/features/auth/AuthCallbackPage'
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
+import { SignupPage } from '@/features/auth/SignupPage'
 import { CatalogPlaceholderPage } from '@/routes/CatalogPlaceholderPage'
 import { HomePage } from '@/routes/HomePage'
 import { InfoPage, NotFoundPage } from '@/routes/InfoPage'
@@ -83,6 +90,19 @@ export const router = createBrowserRouter([
             title="Terms of service"
             description="Confirmed terms, warranty rules, and payment/return policies will be published here once approved by the owner."
           />
+        ),
+      },
+      { path: '/login', element: <LoginPage /> },
+      { path: '/signup', element: <SignupPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/auth/callback', element: <AuthCallbackPage /> },
+      {
+        path: '/account',
+        element: (
+          <ProtectedRoute>
+            <AccountPage />
+          </ProtectedRoute>
         ),
       },
       { path: '*', element: <NotFoundPage /> },

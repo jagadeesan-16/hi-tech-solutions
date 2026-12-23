@@ -5,13 +5,22 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 1 — Supabase DEV Project, Hosted PostgreSQL & Environment Verification** — **COMPLETE** (PostgreSQL `17.12` connected over TLS via `postgresql+psycopg://`; `pgvector` extension not enabled yet — enable before Phase 6).
-- **Next Incomplete Phase:** **Phase 2 — Supabase Auth (Google OAuth + Email/Password, Verification, Recovery, React Auth UX)**.
-- **Blocked On:** Nothing for local `@supabase/supabase-js` integration; Google OAuth sign-in requires configuring the Google Cloud OAuth web client (`openid`, `email`, `profile` only) and redirect allowlist in Supabase Dashboard.
+- **Last Completed Phase:** **Phase 2 — Supabase Auth React UX & Client Integration** — code complete & verified locally; awaiting owner configuration of Google Cloud OAuth web client and Supabase Auth URL allowlist ([PHASE-2-GOOGLE-AUTH-SETUP.md](./PHASE-2-GOOGLE-AUTH-SETUP.md)) for live Google/email E2E testing.
+- **Next Incomplete Phase:** **Phase 3 — FastAPI JWT/JWKS Verification Endpoint (`GET /api/v1/auth/me`), `profiles`, `CUSTOMER`/`STAFF`/`ADMIN` RBAC, Ownership Guards & Audit Log**.
+- **Previous Phase Completed:** **Phase 1** (Supabase PostgreSQL `17.12` connected over TLS).
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Phase 2 Auth UX & Supabase JS Integration
+- Installed `@supabase/supabase-js` in `frontend/` (0 vulnerabilities).
+- Added `frontend/src/lib/supabase.ts` (PKCE flow, safe `null` fallback when unconfigured, Auth-only boundary).
+- Added `frontend/src/features/auth/auth-validation.ts` (Zod schemas, `sanitizeNextPath` open-redirect guard, `toSafeAuthErrorMessage`).
+- Added `auth-context.ts`, `AuthProvider.tsx` (wires `setAccessTokenProvider` to supply **only** `access_token` to FastAPI; Google OAuth scopes `openid email profile` only; no Phone OTP), `ProtectedRoute.tsx`, and `GoogleSignInButton.tsx`.
+- Added pages: `LoginPage`, `SignupPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `AuthCallbackPage`, `AccountPage`.
+- Wired `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/callback`, and protected `/account` in `router.tsx`; added Sign in / Account / Sign out controls in `SiteHeader.tsx` (desktop + mobile).
+- Added `auth-validation.test.ts`, `LoginPage.test.tsx`, and `docs/PHASE-2-GOOGLE-AUTH-SETUP.md`.
 
 ### 2026-12-23 — Phase 1 Complete (Supabase DEV Connected)
 - Verified read-only connection to hosted Supabase PostgreSQL **17.12** via `app.scripts.check_db` (`Environment: development`, `Database: connected`, `pgvector: not enabled yet`, TLS `sslmode=require`).

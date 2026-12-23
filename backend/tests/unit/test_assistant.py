@@ -22,13 +22,17 @@ def test_classify_intent_routes_reports_search_and_guides() -> None:
     assert classify_intent("cctv inquiries") == ("cctv", None)
     assert classify_intent("recent audit log") == ("audit", None)
     assert classify_intent("find usb charger") == ("search_product", "usb charger")
+    assert classify_intent("check HT-REP-A1B2C3D4") == ("ref_lookup", "HT-REP-A1B2C3D4")
+    assert classify_intent("status of ht-ord-1122aabb") == ("ref_lookup", "HT-ORD-1122AABB")
+    assert classify_intent("orders for +91 98765 43210") == ("phone_lookup", "9876543210")
     assert classify_intent("how to upload a product") == ("guide_product_upload", None)
     assert classify_intent("image upload rules") == ("guide_image_upload", None)
     assert classify_intent("how to adjust stock") == ("guide_stock", None)
     assert classify_intent("repair workflow steps") == ("guide_repairs", None)
     assert classify_intent("how do cctv quotations work") == ("guide_cctv", None)
     assert classify_intent("admin security rules") == ("guide_security", None)
-    assert classify_intent("what is the weather on mars") == ("help", None)
+    assert classify_intent("charger") == ("unified_search", "charger")
+    assert classify_intent("help") == ("unified_search", None)
 
 
 async def test_assistant_and_knowledge_require_authentication(async_client: httpx.AsyncClient) -> None:

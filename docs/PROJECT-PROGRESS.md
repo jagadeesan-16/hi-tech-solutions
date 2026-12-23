@@ -13,6 +13,13 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-23 — Unified Smart Internal Assistant Search (100% Free Tier)
+- Upgraded `backend/app/modules/assistant/service.py` so **any** natural admin query works with zero external API:
+  1. Exact reference lookup (`HT-REP-...`, `HT-ORD-...`, `HT-CCTV-...`, `HT-QT-...`) with full history/quotations/details.
+  2. 10-digit customer phone lookup across repairs, orders, and CCTV requests.
+  3. Unified cross-table search across `knowledge_documents` (PostgreSQL FTS), `products`, `repair_requests`, `cctv_requests`, and `guest_orders` for any bare word/phrase (e.g., `"charger"`, `"samsung"`, `"warranty"`).
+- Backend tests: **47/47 passed**, `ruff` & `mypy --strict` clean; backend restarted live.
+
 ### 2026-12-23 — Knowledge Base + PostgreSQL Full-Text Search (Free Tier)
 - Added `knowledge_documents` table with functional PostgreSQL GIN `tsvector` index (`ix_knowledge_documents_fts`) and **RLS enabled** (Alembic migration `7bb3d37be684`).
 - Added `ADMIN`-only CRUD API (`/api/v1/admin/assistant/knowledge`) with audit logging and `extra="forbid"`.

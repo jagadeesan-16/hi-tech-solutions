@@ -100,6 +100,7 @@ hi-tech-solutions/
 | `/admin/operations` | `ADMIN` / `STAFF` | Repair status updates, CCTV quotations, guest order status & **GPay UTR verification** |
 | `/admin/assistant` | `ADMIN` | Internal DB reports, ref/phone/keyword lookup, playbooks & FTS Knowledge Base CRUD |
 | `/admin/settings` | `ADMIN` | Dynamic phone, WhatsApp, email, address, HTTPS map URL, 16-hr schedule, GPay UPI, legal copy |
+| `/admin/users` | `ADMIN` | Grant/revoke `ADMIN` & `STAFF` roles (anti-lockout) and browse immutable `audit_logs` |
 
 ---
 
@@ -197,12 +198,12 @@ npm run build
 
 ## Pre-Production Deployment Checklist
 
-- [ ] Create separate **UAT** and **PROD** Supabase projects (never share DEV credentials).
+- [ ] Create separate **UAT** and **PROD** Supabase projects (never share DEV credentials) — see [docs/PHASE-10-DEPLOYMENT-GUIDE.md](./docs/PHASE-10-DEPLOYMENT-GUIDE.md).
 - [ ] Disable public signups in Supabase Auth; set Site URL and `/reset-password` redirect URL for each environment.
-- [ ] Swap local `backend/media/products/` image storage adapter to a **Supabase Storage** bucket.
+- [ ] Create private `product-images` bucket in Supabase Storage and set `STORAGE_BACKEND=supabase` + server-only `SUPABASE_SECRET_KEY` on Render (local `backend/media/products/` remains the DEV default).
 - [ ] Configure `business_settings` in `/admin/settings` (real phone, address, exact 16-hr window, GPay number/UPI, GST, approved Privacy Notice & Terms) and enable `is_approved_for_public`.
 - [ ] Remove unused `SUPABASE_SECRET_KEY` from local `backend/.env` if not required and rotate any key ever pasted outside `.env`.
-- [ ] Configure GitHub branch protection + secrets for Cloudflare Pages and Render; review CSP `connect-src` in `frontend/public/_headers` for the production API and Supabase URLs.
+- [ ] Deploy backend with [render.yaml](./render.yaml) and frontend to Cloudflare Pages; review CSP `connect-src` in `frontend/public/_headers` for the production API and Supabase URLs.
 - [ ] Verify automated PostgreSQL backups and run `pip-audit` + `npm audit` before launch.
 
 ## Honest Data Policy

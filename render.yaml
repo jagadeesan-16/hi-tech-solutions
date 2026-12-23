@@ -1,0 +1,39 @@
+# Render Blueprint for HI-Tech Solutions FastAPI backend (free tier friendly).
+# Create separate services/env groups for UAT and PRODUCTION — never share secrets or databases.
+# Docs: docs/PHASE-10-DEPLOYMENT-GUIDE.md
+
+services:
+  - type: web
+    name: hitech-solutions-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_URL
+        sync: false
+      - key: API_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWT_AUDIENCE
+        value: authenticated
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: STORAGE_BUCKET_PRODUCTS
+        value: product-images
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: AI_ENABLED
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO

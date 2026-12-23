@@ -1,8 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AdminLoginPage } from './AdminLoginPage'
 import { AuthProvider } from './AuthProvider'
+
+vi.mock('@/lib/supabase', () => ({
+  getSupabaseClient: () => null,
+}))
 
 describe('AdminLoginPage', () => {
   it('renders admin email/password form only — no Google, no signup, no phone OTP', () => {

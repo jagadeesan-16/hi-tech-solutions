@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     jwks_min_refresh_interval_seconds: int = Field(default=15, ge=1, le=300)
 
     # Storage & external limits
+    storage_backend: Literal["local", "supabase"] = "local"
+    storage_bucket_products: str = "product-images"
     storage_bucket_private: str = "private-documents"
     request_timeout_seconds: float = Field(default=15.0, ge=1.0, le=120.0)
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=20_971_520)
@@ -101,6 +103,10 @@ class Settings(BaseSettings):
                 self.supabase_jwt_issuer = f"{base}/auth/v1"
             if self.supabase_jwks_url is None:
                 self.supabase_jwks_url = f"{base}/auth/v1/.well-known/jwks.json"
+
+        # Require Supabase URL & secret key when Supabase Storage backend is selected
+        if self.storage_backend == "supabase" and (not self.supabase_url or self.supabase_secret_key is None):
+            raise ValueError("SUPABASE_URL and SUPABASE_SECRET_KEY are required when STORAGE_BACKEND=supabase.")
 
         # Prevent enabling AI without model configuration
         if self.ai_enabled and not self.llm_model:

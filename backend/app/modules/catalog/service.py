@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError
 from app.modules.auth.service import record_audit_log
 from app.modules.catalog.models import Category, InventoryMovement, Product, ProductImage
@@ -18,7 +19,11 @@ from app.modules.catalog.schemas import (
     ProductSort,
     ProductUpdateRequest,
 )
-from app.modules.catalog.uploads import delete_image_file, detect_allowed_image_type, save_product_image_bytes
+from app.modules.catalog.uploads import (
+    delete_product_image,
+    detect_allowed_image_type,
+    save_product_image,
+)
 
 _SLUG_CLEAN = re.compile(r"[^a-z0-9]+")
 
@@ -408,6 +413,7 @@ async def adjust_inventory(
 async def add_product_image(
     session: AsyncSession,
     *,
+    settings: Settings,
     product_id: UUID,
     data: bytes,
     alt_text: str | None,
@@ -416,7 +422,7 @@ async def add_product_image(
 ) -> ProductImage:
     product = await get_product_by_id(session, product_id)
     mime_type, ext = detect_allowed_image_type(data)
-    storage_path = save_product_image_bytes(product.id, data, ext=ext)
+    storage_path = await save_product_image(settings, product.id, data, mime_type=mime_type, ext=ext)
 
     has_existing = bool(product.images)
     image = ProductImage(
@@ -449,6 +455,7 @@ async def add_product_image(
 async def remove_product_image(
     session: AsyncSession,
     *,
+    settings: Settings,
     product_id: UUID,
     image_id: UUID,
     actor_id: UUID,
@@ -472,7 +479,7 @@ async def remove_product_image(
         request_id=request_id,
     )
     await session.commit()
-    delete_image_file(storage_path)
+    await delete_product_image(settings, storage_path)
 
 
 async def get_image_record(session: AsyncSession, image_id: UUID) -> ProductImage:

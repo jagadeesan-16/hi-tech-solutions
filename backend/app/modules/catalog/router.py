@@ -3,10 +3,11 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.errors import NotFoundError
 from app.core.logging import request_id_ctx
 from app.modules.auth.deps import get_db_session, require_admin
@@ -44,7 +45,12 @@ from app.modules.catalog.service import (
     update_category,
     update_product,
 )
-from app.modules.catalog.uploads import MAX_IMAGE_BYTES, resolve_image_file
+from app.modules.catalog.uploads import (
+    MAX_IMAGE_BYTES,
+    SUPABASE_PATH_PREFIX,
+    load_product_image_bytes,
+    resolve_image_file,
+)
 
 catalog_router = APIRouter(tags=["catalog"])
 admin_catalog_router = APIRouter(prefix="/admin", tags=["admin-catalog"])
@@ -184,20 +190,25 @@ async def get_product_availability(
 @catalog_router.get("/catalog/images/{image_id}", summary="Serve validated product image")
 async def serve_product_image(
     image_id: UUID,
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_db_session)],
-) -> FileResponse:
+) -> Response:
     img = await get_image_record(session, image_id)
+    headers = {
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if img.storage_path.startswith(SUPABASE_PATH_PREFIX):
+        settings: Settings = request.app.state.settings
+        data = await load_product_image_bytes(settings, img.storage_path)
+        if data is None:
+            raise NotFoundError("Image file not found.")
+        return Response(content=data, media_type=img.mime_type, headers=headers)
+
     file_path = resolve_image_file(img.storage_path)
     if file_path is None:
         raise NotFoundError("Image file not found.")
-    return FileResponse(
-        path=file_path,
-        media_type=img.mime_type,
-        headers={
-            "Cache-Control": "public, max-age=86400",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return FileResponse(path=file_path, media_type=img.mime_type, headers=headers)
 
 
 # --- Admin CRUD routes (ADMIN role only, audited) ---
@@ -371,14 +382,17 @@ async def admin_adjust_inventory(
 )
 async def admin_upload_product_image(
     product_id: UUID,
+    request: Request,
     admin: Annotated[AuthorizedUser, Depends(require_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     file: Annotated[UploadFile, File(...)],
     alt_text: Annotated[str | None, Form(max_length=200)] = None,
 ) -> ProductImageResponse:
+    settings: Settings = request.app.state.settings
     data = await file.read(MAX_IMAGE_BYTES + 1)
     image = await add_product_image(
         session,
+        settings=settings,
         product_id=product_id,
         data=data,
         alt_text=alt_text,
@@ -396,11 +410,14 @@ async def admin_upload_product_image(
 async def admin_delete_product_image(
     product_id: UUID,
     image_id: UUID,
+    request: Request,
     admin: Annotated[AuthorizedUser, Depends(require_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> None:
+    settings: Settings = request.app.state.settings
     await remove_product_image(
         session,
+        settings=settings,
         product_id=product_id,
         image_id=image_id,
         actor_id=admin.user_id,

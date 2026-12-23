@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Bot, Camera, Clock, LogOut, Package, Settings, ShieldCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Bot, Camera, Clock, LogOut, Package, Settings, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -53,6 +53,13 @@ const MODULES = [
     icon: Settings,
     adminOnly: true,
     to: '/admin/settings',
+  },
+  {
+    title: 'Users & Audit Logs',
+    description: 'Grant or revoke ADMIN/STAFF roles and inspect the immutable security audit trail.',
+    icon: Users,
+    adminOnly: true,
+    to: '/admin/users',
   },
 ]
 

@@ -5,13 +5,20 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Dynamic Business Settings, 16-Hr Hours, GPay-Only Verification, Admin Hardening & End-to-End README** — **COMPLETE** (`business_settings` singleton + `/admin/settings` + dynamic public pages + footer + GPay payment instructions & manual UTR verification + `admin_write` rate limits + Cloudflare `_headers`/`_redirects`).
-- **Next Incomplete Phase:** **Phase 10 — UAT/PROD Provisioning & Deployment (GitHub CI/CD, Cloudflare Pages, Render, Supabase Storage image swap)** — whenever owner approves.
+- **Last Completed Phase:** **Pre-UAT Readiness Bundle** — **COMPLETE** (pluggable Supabase Storage image adapter with local DEV fallback, `/admin/users` role & audit log UI, route code splitting, warning-free offline auth test, `render.yaml`, and `docs/PHASE-10-DEPLOYMENT-GUIDE.md`).
+- **Next Incomplete Phase:** **Phase 10 — UAT/PROD Provisioning & Go-Live** (create separate UAT/PROD Supabase projects, push to private GitHub repo, deploy Render + Cloudflare Pages, enter real contact/GPay details in `/admin/settings`).
 - **No external AI keys or `pgvector` cost required.**
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Pre-UAT Readiness Bundle (Storage Adapter, Users/Audit UI, Code Splitting, Render Blueprint)
+- Added pluggable `STORAGE_BACKEND` (`local` default for DEV, `supabase` for UAT/PROD) and `STORAGE_BUCKET_PRODUCTS` (`product-images`) in `backend/app/core/config.py` and `backend/app/modules/catalog/uploads.py`, keeping the bucket private (`supabase://` prefix streamed via FastAPI `GET /api/v1/catalog/images/{id}` with `nosniff`). Added `respx` unit tests in `backend/tests/unit/test_catalog.py`.
+- Added `/admin/users` (`frontend/src/features/auth/admin-users-api.ts` + `AdminUsersPage.tsx`) for `ADMIN`/`STAFF` role grant/revoke (with mandatory audit reason and server anti-lockout) and paginated `audit_logs` inspection; linked from `AdminDashboardPage.tsx`.
+- Converted secondary public and admin routes in `frontend/src/app/router.tsx` to `React.lazy` + `<Suspense>` to keep the initial mobile bundle small and eliminate the Vite chunk warning.
+- Mocked `@/lib/supabase` in `AdminLoginPage.test.tsx` to keep tests deterministic/offline and eliminate the React `act(...)` warning.
+- Created `render.yaml` and `docs/PHASE-10-DEPLOYMENT-GUIDE.md`; updated `backend/.env.example`, `README.md`, `docs/DECISIONS.md` (`DEC-017`), `docs/ROADMAP.md`, and `docs/PROJECT-PROGRESS.md`. Contact/GPay details intentionally deferred until UAT/PROD per owner.
 
 ### 2026-12-23 — Dynamic Business Settings, 16-Hr Hours, GPay-Only Payments, Hardening & README
 - Added `business_settings` singleton (`id=1`, `working_hours` 16-hr default, `payment_method_only="GPAY"`, `effective_whatsapp` & `effective_gpay_number` falling back to `phone`, RLS enabled) and GPay verification fields (`payment_method`, `payment_status`, `gpay_utr`, `payment_verified_at`, `payment_verified_by`) on `guest_orders` via Alembic migration **`4f652ead7d1a`** (now **15/15 app tables** with RLS enabled, `alembic check` clean).

@@ -14,6 +14,12 @@ from app.core.config import Settings, get_settings
 from app.core.db import DatabaseManager
 from app.core.errors import ErrorCode, error_response, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
+from app.core.rate_limit import (
+    SlidingWindowRateLimiter,
+    classify_rate_limit,
+    get_client_ip,
+    rate_limit_response,
+)
 from app.core.security import SupabaseJWTVerifier
 from app.modules.assistant.router import assistant_router
 from app.modules.auth.router import admin_router, auth_router
@@ -33,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     db_manager = DatabaseManager(cfg)
     jwt_verifier = SupabaseJWTVerifier(cfg)
+    rate_limiter = SlidingWindowRateLimiter()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -55,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.db_manager = db_manager
     app.state.jwt_verifier = jwt_verifier
+    app.state.rate_limiter = rate_limiter
 
     register_exception_handlers(app)
 
@@ -79,6 +87,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         started = time.perf_counter()
 
         try:
+            rule = classify_rate_limit(request.method, request.url.path)
+            if rule is not None:
+                bucket_name, max_per_min = rule
+                client_ip = get_client_ip(request)
+                allowed, retry_after = rate_limiter.check(f"{bucket_name}:{client_ip}", limit=max_per_min)
+                if not allowed:
+                    limited = rate_limit_response(retry_after=retry_after, request_id=request_id)
+                    limited.headers["X-Content-Type-Options"] = "nosniff"
+                    return limited
+
             content_length = request.headers.get("content-length")
             if content_length is not None:
                 try:

@@ -13,6 +13,16 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-23 — Free-Tier Rate Limiting & Full Security Audit
+- Added memory-bounded sliding-window rate limiter (`backend/app/core/rate_limit.py`, ₹0 cost, zero Redis):
+  - `POST /api/v1/track`: 15 req/min/IP
+  - Guest submissions (`/repairs`, `/cctv-requests`, `/orders/guest`, `/quotations/*/accept`): 10 req/min/IP
+  - `POST /api/v1/admin/assistant/query`: 40 req/min/IP
+  - Public catalog GETs: 120 req/min/IP; default: 180 req/min/IP (`/health` & `/ready` exempt)
+  - Returns `429 RATE_LIMITED` envelope + `Retry-After` header; ignores spoofed `X-Forwarded-For`.
+- Added `backend/tests/security/test_rate_limit.py`: **50/50 backend tests passed in 1.56s**, `ruff` & `mypy --strict` (39 files) clean.
+- Verified live **PostgreSQL RLS enabled on 14/14 app tables** (`TABLES_WITHOUT_RLS: []`), `npm audit`: 0 vulns, `pip-audit`: 0 vulns, Git secret scan: clean.
+
 ### 2026-12-23 — Unified Smart Internal Assistant Search (100% Free Tier)
 - Upgraded `backend/app/modules/assistant/service.py` so **any** natural admin query works with zero external API:
   1. Exact reference lookup (`HT-REP-...`, `HT-ORD-...`, `HT-CCTV-...`, `HT-QT-...`) with full history/quotations/details.

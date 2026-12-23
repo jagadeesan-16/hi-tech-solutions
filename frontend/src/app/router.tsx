@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { MainLayout } from '@/components/layout/MainLayout'
+import { AdminAssistantPage } from '@/features/admin/AdminAssistantPage'
 import { AdminDashboardPage } from '@/features/auth/AdminDashboardPage'
 import { AdminLoginPage } from '@/features/auth/AdminLoginPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
@@ -103,6 +104,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <StaffOperationsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/admin/assistant',
+        element: (
+          <ProtectedRoute>
+            <AdminAssistantPage />
           </ProtectedRoute>
         ),
       },

@@ -5,13 +5,20 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 5 — Guest Repair Booking, CCTV Inquiries & Quotations, Confirmed Guest Orders, Safe Reference Tracking, Staff/Admin Operations Console & Outbox** — **COMPLETE** (Alembic migration `cae77a4c2695` applied to Supabase DEV PostgreSQL `17.12` with RLS enabled on all 6 tables and zero schema drift). **First UAT candidate ready!**
-- **Next Incomplete Phase:** **Phase 6 — AI Assistant with RAG & Reference-Verified Ticket Status** *(keep `AI_ENABLED=false` until owner configures LLM provider/budget & safety evals pass; enable `pgvector` extension in Supabase first)*.
-- **Owner Note:** Test adding a product/photo at `/admin/products`, submitting a confirmed repair/CCTV/order as a guest, tracking it at `/track`, and managing it at `/admin/operations`.
+- **Last Completed Phase:** **Phase 6 — Built-in Admin-Only Internal Assistant (Zero External API)** — **COMPLETE** (`ADMIN`-only live DB reports, low-stock alerts, product search, audit view, and verified product/image/stock/repair/CCTV/security playbooks at `/admin/assistant`).
+- **Next Incomplete Phase:** **Phase 7+ — Production Hardening, Backups, Rate Limiting & Phase 10 Deployment (GitHub CI/CD, Cloudflare Pages, Render)** — whenever owner approves.
+- **No external AI keys or `pgvector` cost required.**
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-23 — Phase 6 Complete (Built-in Admin-Only Internal Assistant, Zero External API)
+- Updated master instructions (§23) and `docs/DECISIONS.md` (`DEC-014`): internal assistant is strictly `ADMIN`-only, zero external LLM APIs, zero data egress, zero API cost.
+- Implemented `backend/app/modules/assistant/` (`GET /api/v1/admin/assistant/overview`, `POST /api/v1/admin/assistant/query` protected by `require_admin`, `extra="forbid"`).
+- Deterministic parameterized SQLAlchemy reports (summary KPIs, revenue, low stock, open repairs, guest orders, CCTV inquiries, audit logs, product search) + verified playbooks (product upload, image rules, stock adjustments, repairs, CCTV quotes, admin security).
+- Built `AdminAssistantPage.tsx` (`/admin/assistant`, linked from `/admin` dashboard).
+- Added unit/security tests (`test_assistant.py`).
 
 ### 2026-12-23 — Phase 5 Complete (Guest Workflows, Review & Confirm, Tracking, Staff Ops & Outbox)
 - Added SQLAlchemy models (`RepairRequest`, `RepairStatusHistory`, `CctvRequest`, `Quotation`, `GuestOrder`, `OutboxEvent`) with server-snapshotted pricing, `idempotency_key`, and transactional outbox.

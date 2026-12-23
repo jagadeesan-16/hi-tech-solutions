@@ -15,6 +15,7 @@ from app.core.db import DatabaseManager
 from app.core.errors import ErrorCode, error_response, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
 from app.core.security import SupabaseJWTVerifier
+from app.modules.assistant.router import assistant_router
 from app.modules.auth.router import admin_router, auth_router
 from app.modules.catalog.router import admin_catalog_router, catalog_router
 from app.modules.health.router import router as health_router
@@ -127,6 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(admin_catalog_router)
     api_v1.include_router(services_router)
     api_v1.include_router(staff_services_router)
+    api_v1.include_router(assistant_router)
     app.include_router(api_v1)
 
     return app

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Camera, Clock, LogOut, Package, ShieldCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Bot, Camera, Clock, LogOut, Package, ShieldCheck, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -39,6 +39,13 @@ const MODULES = [
     icon: Camera,
     adminOnly: false,
     to: '/admin/operations',
+  },
+  {
+    title: 'Internal Assistant',
+    description: 'Live DB reports, low-stock alerts, product search, and upload/operations guides (no external API).',
+    icon: Bot,
+    adminOnly: true,
+    to: '/admin/assistant',
   },
 ]
 
@@ -161,7 +168,7 @@ export function AdminDashboardPage() {
             </CardContent>
           </Card>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MODULES.map((mod) => {
               const Icon = mod.icon
               const restricted = mod.adminOnly && !meQuery.data.roles.includes('ADMIN')

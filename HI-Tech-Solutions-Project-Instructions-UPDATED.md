@@ -769,3 +769,15 @@ This owner-directed update supersedes Sections 6.1, 6.3, 17 (Phase 2), and 21 wh
    - **Session expiration:** short Supabase JWT expiry + frontend idle-timeout auto sign-out (30 min inactivity default) + immediate session clearing and redirect to `/admin/login?reason=session_expired` on expiry or API `401`.
    - Password reset remains available only for pre-created admin accounts with generic non-enumerating responses.
    - Backend FastAPI continues to cryptographically verify Supabase JWT/JWKS, enforce `ADMIN`/`STAFF` RBAC from PostgreSQL, check `is_active`, and audit every admin/staff mutation.
+
+
+---
+
+## 23. Architecture Update — Built-in Admin-Only Internal Assistant, Zero External API (2026-12-23)
+
+This owner-directed update supersedes Section 9 and Phase 6 where they previously proposed a customer-facing external LLM/RAG assistant.
+
+- **Audience:** **`ADMIN` role only** (`require_admin`). Hidden from public customers and blocked for unauthenticated and `STAFF` users.
+- **No external APIs:** Built entirely inside FastAPI using parameterized SQLAlchemy queries against the internal HI-Tech Solutions PostgreSQL database and verified owner-approved operational playbooks. No LLM API keys, no embeddings API, no data leaves the system, zero ongoing AI cost.
+- **Capabilities:** live reports (summary KPIs, revenue from `guest_orders.total_paise`, low/out-of-stock alerts, active repairs, open guest orders, pending CCTV inquiries, recent audit logs), internal product search, and step-by-step instructions for uploading products, images, stock adjustments, repairs, CCTV quotes, and admin security.
+- **Truthfulness:** Deterministic answers from live DB rows only; honest fallback when asked outside supported reports/playbooks; never generates free-form SQL or fabricates figures.

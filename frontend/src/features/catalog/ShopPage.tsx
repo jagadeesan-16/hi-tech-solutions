@@ -177,13 +177,13 @@ export function ShopPage() {
                   to={`/shop/${product.slug}`}
                   className="group focus-visible:outline-none"
                 >
-                  <Card className="flex h-full flex-col overflow-hidden transition-colors group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+                  <Card className="card-lift scroll-reveal flex h-full flex-col overflow-hidden group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
                     <div className="aspect-square w-full overflow-hidden bg-muted">
                       {primaryImage ? (
                         <img
                           src={resolveImageUrl(primaryImage.url)}
                           alt={primaryImage.alt_text ?? product.name}
-                          className="size-full object-cover transition-transform group-hover:scale-[1.02]"
+                          className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                           loading="lazy"
                         />
                       ) : (

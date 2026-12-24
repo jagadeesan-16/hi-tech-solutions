@@ -14,16 +14,18 @@ export function BrandLogo({ size = 'md', showWordmark = true, className = '' }: 
   const config = SIZE_CLASSES[size]
 
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <img
-        src="/brand/logo.png"
-        alt="HI-Tech Solutions logo"
-        width={config.px}
-        height={config.px}
-        className={`${config.img} shrink-0 rounded-full object-cover ring-1 ring-border`}
-      />
+    <span className={`group/logo inline-flex items-center gap-2.5 ${className}`}>
+      <span className="logo-emblem-wrap">
+        <img
+          src="/brand/logo.png"
+          alt="HI-Tech Solutions logo"
+          width={config.px}
+          height={config.px}
+          className={`${config.img} shrink-0 rounded-full object-cover ring-1 ring-border`}
+        />
+      </span>
       {showWordmark ? (
-        <span className={`${config.text} font-semibold tracking-tight text-foreground`}>
+        <span className={`${config.text} font-semibold tracking-tight text-foreground transition-colors group-hover/logo:text-foreground`}>
           HI-Tech <span className="text-primary">Solutions</span>
         </span>
       ) : null}

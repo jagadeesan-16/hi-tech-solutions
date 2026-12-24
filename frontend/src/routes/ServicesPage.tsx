@@ -49,9 +49,9 @@ export function ServicesPage() {
         {list.map((service) => {
           const Icon = service.icon
           return (
-            <Card key={service.slug} className="flex flex-col">
+            <Card key={service.slug} className="card-lift scroll-reveal group flex flex-col hover:border-primary/50">
               <CardHeader>
-                <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
                   <Icon className="size-5" aria-hidden="true" />
                 </div>
                 <CardTitle>{service.title}</CardTitle>

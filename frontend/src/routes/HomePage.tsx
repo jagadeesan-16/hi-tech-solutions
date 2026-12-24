@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Camera,
   Headphones,
   Laptop,
+  Pause,
+  Play,
   ShieldCheck,
   Smartphone,
   Wrench,
@@ -45,6 +48,7 @@ const OFFERINGS = [
 ]
 
 export function HomePage() {
+  const [motionPaused, setMotionPaused] = useState(false)
   const featuredQuery = useQuery({
     queryKey: ['public-products', { featured: true, limit: 4 }],
     queryFn: ({ signal }) => fetchPublicProducts({ featured: true, limit: 4 }, signal),
@@ -53,46 +57,93 @@ export function HomePage() {
 
   return (
     <div>
-      <section className="border-b border-border bg-secondary/40">
+      <section className="hero-backdrop overflow-hidden border-b border-border bg-secondary/40">
         <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="hero-stagger flex flex-wrap items-center gap-2"
+              style={{ '--stagger': 0 } as React.CSSProperties}
+            >
               <Badge variant="outline">Accessories • Repairs • CCTV</Badge>
             </div>
 
-            <h1 className="mt-5 text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
+            <h1
+              className="hero-stagger mt-5 text-3xl font-bold tracking-tight text-foreground sm:text-5xl"
+              style={{ '--stagger': 1 } as React.CSSProperties}
+            >
               Practical tech accessories, repairs, and CCTV under one roof.
             </h1>
-            <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+            <p
+              className="hero-stagger mt-4 text-base text-muted-foreground sm:text-lg"
+              style={{ '--stagger': 2 } as React.CSSProperties}
+            >
               HI-TECH IT SOLUTIONS offers mobile accessories, smartphone and laptop
               servicing, and CCTV installation quotations — simple ordering, clear pricing,
               and trusted local support.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div
+              className="hero-stagger mt-8 flex flex-wrap gap-3"
+              style={{ '--stagger': 3 } as React.CSSProperties}
+            >
               <Link
                 to="/shop"
-                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="btn-cta-glow inline-flex h-10 items-center justify-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Shop Accessories
               </Link>
               <Link
                 to="/book-service"
-                className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="btn-cta-glow inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Book Service
               </Link>
             </div>
           </div>
 
-          <div className="hidden shrink-0 lg:flex lg:items-center lg:justify-center">
-            <img
-              src="/brand/logo.png"
-              alt="HI-Tech Solutions emblem"
-              width={224}
-              height={224}
-              className="size-56 rounded-full border border-border object-cover shadow-sm"
-            />
+          <div
+            className="hero-stagger hidden shrink-0 flex-col items-center gap-3 lg:flex"
+            style={{ '--stagger': 2 } as React.CSSProperties}
+          >
+            <div className="relative flex size-64 items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="hero-logo-halo absolute inset-0 rounded-full bg-primary/20 blur-2xl"
+                style={{ animationPlayState: motionPaused ? 'paused' : 'running' }}
+              />
+              <div
+                aria-hidden="true"
+                className="hero-logo-orbit absolute inset-1 rounded-full border border-dashed border-primary/40"
+                style={{ animationPlayState: motionPaused ? 'paused' : 'running' }}
+              />
+              <div
+                className="hero-logo-float relative"
+                style={{ animationPlayState: motionPaused ? 'paused' : 'running' }}
+              >
+                <span className="logo-emblem-wrap shadow-lg">
+                  <img
+                    src="/brand/logo.png"
+                    alt="HI-Tech Solutions emblem"
+                    width={224}
+                    height={224}
+                    className="size-56 rounded-full border border-border/80 object-cover"
+                  />
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMotionPaused((p) => !p)}
+              aria-label={motionPaused ? 'Play logo animation' : 'Pause logo animation'}
+              className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {motionPaused ? (
+                <Play className="size-3" aria-hidden="true" />
+              ) : (
+                <Pause className="size-3" aria-hidden="true" />
+              )}
+              <span>{motionPaused ? 'Play' : 'Pause'}</span>
+            </button>
           </div>
         </div>
       </section>
@@ -118,13 +169,13 @@ export function HomePage() {
               const badge = getAvailabilityMeta(product.availability)
               return (
                 <Link key={product.id} to={`/shop/${product.slug}`} className="group">
-                  <Card className="flex h-full flex-col overflow-hidden transition-colors group-hover:border-primary/50">
-                    <div className="aspect-square bg-muted">
+                  <Card className="card-lift scroll-reveal flex h-full flex-col overflow-hidden group-hover:border-primary/50">
+                    <div className="aspect-square overflow-hidden bg-muted">
                       {img ? (
                         <img
                           src={resolveImageUrl(img.url)}
                           alt={img.alt_text ?? product.name}
-                          className="size-full object-cover"
+                          className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                           loading="lazy"
                         />
                       ) : null}
@@ -163,9 +214,9 @@ export function HomePage() {
             const Icon = item.icon
             return (
               <Link key={item.title} to={item.to} className="group focus-visible:outline-none">
-                <Card className="h-full transition-colors group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+                <Card className="card-lift scroll-reveal h-full group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
                   <CardHeader>
-                    <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                    <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
                       <Icon className="size-5" aria-hidden="true" />
                     </div>
                     <CardTitle className="text-base">{item.title}</CardTitle>

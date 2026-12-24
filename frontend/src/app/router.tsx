@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { MainLayout } from '@/components/layout/MainLayout'
+import { RouteErrorFallback } from '@/components/layout/RouteErrorFallback'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { HomePage } from '@/routes/HomePage'
 import { InfoPage, NotFoundPage } from '@/routes/InfoPage'
@@ -39,6 +40,7 @@ function protectedLazy(element: ReactNode) {
 export const router = createBrowserRouter([
   {
     element: <MainLayout />,
+    errorElement: <RouteErrorFallback />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/shop', element: <RouteLoader><ShopPage /></RouteLoader> },

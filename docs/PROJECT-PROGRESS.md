@@ -5,13 +5,19 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Security Audit, E2E Test Suite, Master Test Cases & Direct-to-PROD README** — **COMPLETE** (`pip-audit` 0 vulns, `npm audit` 0 vulns, clean secret scan, 15/15 RLS migrations verified, backend + frontend E2E tests, `docs/TEST-CASES.md`, complete `README.md`).
-- **Next Incomplete Phase:** **Phase 10 — Live Cloud Deployment (Owner Browser Actions)** — follow [docs/PROD-RUNBOOK.md](./PROD-RUNBOOK.md) (Supabase PROD → Render → Cloudflare Pages).
+- **Last Completed Phase:** **Phase 10 — PRODUCTION LIVE & VERIFIED** (`https://hi-tech-solutions.jackjagadeesh539.workers.dev` ↔ `https://hitech-solutions-api.onrender.com` ↔ Supabase PostgreSQL 17).
+- **Next Incomplete Phase:** **Phase 11 — Owner Go-Live Settings & Iteration** (enter real phone/address/16-hr window/GPay UPI in `/admin/settings`, upload initial products, run `TC-MAN-03`–`TC-MAN-09`).
 - **No external AI keys or `pgvector` cost required.**
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-24 — PRODUCTION LIVE & VERIFIED (Cloudflare Workers Static Assets + Render + Supabase)
+- Deployed frontend at `https://hi-tech-solutions.jackjagadeesh539.workers.dev` (`wrangler.jsonc` SPA mode; removed conflicting `_redirects`).
+- Deployed FastAPI backend at `https://hitech-solutions-api.onrender.com` (`Dockerfile` invokes `/app/.venv/bin/uvicorn` directly to avoid non-root `uv` cache error).
+- Live HTTPS verification: `/` `200`, `/admin/login` SPA `200`, `/api/v1/health` `200`, `/api/v1/ready` `200 (database: ok)`, `/api/v1/public/settings` `200 (GPAY, 16-hr default)`, `/docs` `404`, unauth `/api/v1/admin/users` `401`, CORS allows exact Cloudflare origin (`200`) and rejects `evil.example.com` (`400`).
+- Tightened `frontend/public/_headers` CSP `connect-src` from `https://*.onrender.com` to exact `https://hitech-solutions-api.onrender.com`.
 
 ### 2026-12-23 — Full Security Audit, E2E Testing, Master Test Cases & Direct-to-PROD README
 - Verified zero vulnerabilities via `pip-audit` (backend) and `npm audit --omit=dev` (frontend); verified zero tracked secrets / secret patterns and **15/15 Alembic migrations enable PostgreSQL RLS**.

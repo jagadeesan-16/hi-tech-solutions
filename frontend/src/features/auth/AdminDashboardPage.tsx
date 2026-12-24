@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Bot, Camera, Clock, LogOut, Package, Settings, ShieldCheck, Users, Wrench } from 'lucide-react'
+import { AlertTriangle, Bot, Camera, LogOut, Package, Settings, Users, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, apiRequest } from '@/lib/api-client'
 import { useAuth } from './auth-context'
@@ -42,7 +42,7 @@ const MODULES = [
   },
   {
     title: 'Internal Assistant',
-    description: 'Live DB reports, low-stock alerts, product search, and upload/operations guides (no external API).',
+    description: 'Live shop reports, low-stock alerts, product search, and help guides.',
     icon: Bot,
     adminOnly: true,
     to: '/admin/assistant',
@@ -56,7 +56,7 @@ const MODULES = [
   },
   {
     title: 'Users & Audit Logs',
-    description: 'Grant or revoke ADMIN/STAFF roles and inspect the immutable security audit trail.',
+    description: 'Manage team access and review account activity history.',
     icon: Users,
     adminOnly: true,
     to: '/admin/users',
@@ -64,7 +64,7 @@ const MODULES = [
 ]
 
 export function AdminDashboardPage() {
-  const { user, signOut, idleTimeoutMinutes } = useAuth()
+  const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
 
@@ -106,12 +106,8 @@ export function AdminDashboardPage() {
                 <Badge key={role}>{role}</Badge>
               ))
             ) : (
-              <Badge variant="outline">Verifying Role</Badge>
+              <Badge variant="outline">Checking access</Badge>
             )}
-            <Badge variant="outline" className="gap-1">
-              <Clock className="size-3" aria-hidden="true" />
-              <span>{idleTimeoutMinutes}m idle timeout</span>
-            </Badge>
           </div>
           <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground">
             Admin Console
@@ -144,20 +140,9 @@ export function AdminDashboardPage() {
             </div>
             <CardTitle>Not authorized yet</CardTitle>
             <CardDescription>
-              Your Supabase Auth session is valid, but FastAPI denied access because this account is
-              not mapped to an active <code className="text-foreground">ADMIN</code> or{' '}
-              <code className="text-foreground">STAFF</code> role in PostgreSQL.
+              This account does not have active Admin or Staff access yet. Please contact the store owner.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p>
-              To grant the initial <code className="text-foreground">ADMIN</code> role locally, run:
-            </p>
-            <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 text-xs text-foreground">
-{`cd backend
-.venv\\Scripts\\python.exe -m app.scripts.grant_admin --user-id ${user?.id ?? '<USER_UUID>'} --email ${user?.email ?? '<EMAIL>'} --role ADMIN`}
-            </pre>
-          </CardContent>
         </Card>
       ) : isOtherError ? (
         <Card className="mt-8 border-border">
@@ -166,22 +151,12 @@ export function AdminDashboardPage() {
             <CardDescription>
               {meQuery.error instanceof Error
                 ? meQuery.error.message
-                : 'Unable to reach the backend API. Ensure FastAPI is running on port 8000.'}
+                : 'Unable to connect right now. Please try again in a moment.'}
             </CardDescription>
           </CardHeader>
         </Card>
       ) : meQuery.data ? (
         <>
-          <Card className="mt-8 border-primary/30 bg-accent/30">
-            <CardContent className="flex items-start gap-3 py-4 text-sm">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-              <p className="text-muted-foreground">
-                Verified by FastAPI against PostgreSQL (<code className="text-foreground">/api/v1/auth/me</code>).
-                All role mutations are audited in <code className="text-foreground">audit_logs</code>.
-              </p>
-            </CardContent>
-          </Card>
-
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {MODULES.map((mod) => {
               const Icon = mod.icon

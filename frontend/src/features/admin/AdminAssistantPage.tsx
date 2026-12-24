@@ -230,11 +230,11 @@ export function AdminAssistantPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
           Internal Admin Assistant
         </h1>
-        <Badge variant="outline">PostgreSQL FTS • Free Tier • Zero External API</Badge>
+        <Badge variant="outline">Smart Shop Assistant</Badge>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        Live reports update automatically from PostgreSQL. Add your own SOPs, warranty rules, and
-        shop notes under <strong>Knowledge Base</strong> so the assistant can search them immediately.
+        Live reports update automatically from your shop records. Add your own guides, warranty
+        rules, and notes under <strong>Knowledge Base</strong> to search them anytime.
       </p>
 
       <div className="mt-6 flex gap-2">
@@ -326,7 +326,7 @@ export function AdminAssistantPage() {
                 {editingId ? 'Edit Internal Note / SOP' : 'Add Internal Note / SOP'}
               </CardTitle>
               <CardDescription>
-                Published notes are indexed automatically by PostgreSQL Full-Text Search (zero external API).
+                Published notes are instantly searchable inside the assistant.
               </CardDescription>
             </CardHeader>
             <CardContent>

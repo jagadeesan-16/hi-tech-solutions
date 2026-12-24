@@ -281,7 +281,7 @@ export function AdminProductsPage() {
             Products &amp; Images
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage catalog details, prices, inventory adjustments, and product photos (ADMIN only; audited).
+            Manage catalog details, prices, stock adjustments, and product photos.
           </p>
         </div>
 

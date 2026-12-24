@@ -361,7 +361,7 @@ export function StaffOperationsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Update {repairTarget?.ticket_no}</DialogTitle>
-            <DialogDescription>Server validates allowed status transitions and records history.</DialogDescription>
+            <DialogDescription>Choose the next status and add an update note for this repair ticket.</DialogDescription>
           </DialogHeader>
           <form
             className="space-y-4"
@@ -403,7 +403,7 @@ export function StaffOperationsPage() {
         <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Issue Quotation for {quoteTarget?.reference_no}</DialogTitle>
-            <DialogDescription>Totals are calculated strictly server-side from line items.</DialogDescription>
+            <DialogDescription>Totals are calculated automatically from the line items.</DialogDescription>
           </DialogHeader>
           <form
             className="space-y-3"
@@ -487,7 +487,7 @@ export function StaffOperationsPage() {
           <DialogHeader>
             <DialogTitle>Verify GPay Payment — {paymentTarget?.order_no}</DialogTitle>
             <DialogDescription>
-              Amount due: {paymentTarget ? formatPriceINR(paymentTarget.total_paise) : '—'}. Confirm against your GPay statement before marking VERIFIED. All changes are audit-logged.
+              Amount due: {paymentTarget ? formatPriceINR(paymentTarget.total_paise) : '—'}. Confirm against your GPay statement before marking VERIFIED. Changes are recorded in history.
             </DialogDescription>
           </DialogHeader>
           <form

@@ -118,7 +118,7 @@ export function AdminSettingsPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
           Business &amp; GPay Settings
         </h1>
-        <Badge variant="outline">ADMIN Only • Audited</Badge>
+        <Badge variant="outline">Admin Only</Badge>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
         Any change here updates <strong>/contact</strong>, <strong>/about</strong>, footer, WhatsApp/Call links,

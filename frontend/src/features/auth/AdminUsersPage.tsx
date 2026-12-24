@@ -329,7 +329,7 @@ export function AdminUsersPage() {
           <DialogHeader>
             <DialogTitle>Grant ADMIN or STAFF Role</DialogTitle>
             <DialogDescription>
-              User must already exist in Supabase Auth / profiles. Action is recorded in audit logs.
+              User must already have a login account. All changes are recorded in activity history.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -340,7 +340,7 @@ export function AdminUsersPage() {
             }}
           >
             <div className="space-y-1">
-              <label htmlFor="grant-uid" className="text-xs font-medium">User UUID</label>
+              <label htmlFor="grant-uid" className="text-xs font-medium">User ID</label>
               <Input
                 id="grant-uid"
                 required
@@ -387,7 +387,7 @@ export function AdminUsersPage() {
           <DialogHeader>
             <DialogTitle>Revoke {revokeTarget?.role} Role</DialogTitle>
             <DialogDescription>
-              Remove {revokeTarget?.role} from {revokeTarget?.user.email}. The server blocks removing the last active ADMIN.
+              Remove {revokeTarget?.role} from {revokeTarget?.user.email}. The last active Admin cannot be removed.
             </DialogDescription>
           </DialogHeader>
           <form

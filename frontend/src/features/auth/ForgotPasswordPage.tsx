@@ -39,7 +39,7 @@ export function ForgotPasswordPage() {
         <CardHeader>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Reset admin password</h1>
           <CardDescription>
-            Enter your pre-created admin email and we will send a password recovery link.
+            Enter your admin email address and we will send a password recovery link.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

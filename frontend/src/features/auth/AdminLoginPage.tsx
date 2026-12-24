@@ -52,7 +52,7 @@ export function AdminLoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Admin Sign In</h1>
           <CardDescription>
-            Restricted to pre-created HI-Tech Solutions admin and staff accounts. Public customers
+            Sign in with your HI-TECH IT SOLUTIONS admin or staff account. Public customers
             do not need an account to browse or place orders.
           </CardDescription>
         </CardHeader>

@@ -76,11 +76,6 @@ export function SiteFooter() {
                 Terms
               </Link>
             </li>
-            <li>
-              <Link className="hover:text-foreground hover:underline" to="/admin/login">
-                Admin Login
-              </Link>
-            </li>
           </ul>
         </div>
       </div>

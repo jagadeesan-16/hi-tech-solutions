@@ -13,6 +13,12 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-24 — Admin Reports & CSV Exports Dashboard + Daily DB Keep-Alive
+- Added `ADMIN`-only reporting module (`backend/app/modules/reports/`): `GET /api/v1/admin/reports/summary` (KPIs, top purchased products, recent orders) + 4 formula-safe UTF-8-BOM CSV exports (`orders.csv`, `customers.csv`, `repairs.csv`, `cctv.csv`) with `CWE-1236` neutralization, `nosniff`, `no-store`, and audit logging.
+- Built `/admin/reports` (`frontend/src/features/reports/reports-api.ts` + `AdminReportsPage.tsx`) with date/payment filters, KPI cards, one-click Excel/CSV downloads, top products table, and recent customer orders table; linked from `AdminDashboardPage.tsx`.
+- Added `.github/workflows/keep-alive.yml` (once-daily `/api/v1/ready` ping, ~30 min/mo) to prevent Supabase 7-day inactivity pause; documented free external UptimeRobot / cron-job.org ping for Render's 15-min free-tier sleep.
+- Removed remaining API/DB/developer wording across public & admin UI (`8b3d8ab`, `5f62c54`, `aa3a0b3`) and added modern compositor-only animations (`dec5593`).
+
 ### 2026-12-24 — Production Domain Renamed, Owner Contact Info Saved & Storage Key Fix
 - Renamed Cloudflare Workers subdomain to `https://hi-tech-solutions.hitech-tvm.workers.dev` (frontend `200`, SPA `/admin/login` `200`, Render CORS `200` for `hitech-tvm` and `400` for old `jackjagadeesh539`).
 - Fixed Supabase Storage `sb_secret_` header handling in `backend/app/modules/catalog/uploads.py` (`apikey` header only, never `Authorization: Bearer` for non-JWT secret keys) + added safe status/error diagnostic logging (`8e7251e`).

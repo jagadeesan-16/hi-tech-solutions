@@ -25,6 +25,7 @@ from app.modules.assistant.router import assistant_router
 from app.modules.auth.router import admin_router, auth_router
 from app.modules.catalog.router import admin_catalog_router, catalog_router
 from app.modules.health.router import router as health_router
+from app.modules.reports.router import reports_router
 from app.modules.services.router import services_router, staff_services_router
 from app.modules.settings.router import admin_settings_router, public_settings_router
 
@@ -148,6 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(services_router)
     api_v1.include_router(staff_services_router)
     api_v1.include_router(assistant_router)
+    api_v1.include_router(reports_router)
     api_v1.include_router(public_settings_router)
     api_v1.include_router(admin_settings_router)
     app.include_router(api_v1)

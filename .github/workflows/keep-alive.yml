@@ -1,0 +1,23 @@
+name: Daily Database Keep-Alive
+
+# Runs once daily (~30 min/month — only 1.5% of GitHub's 2,000 free private-repo minutes).
+# Prevents Supabase Free from pausing after 7 days of inactivity.
+# Note: For preventing Render's 15-minute free-tier sleep, use a free external uptime ping
+# (e.g., UptimeRobot or cron-job.org every 10 minutes hitting /api/v1/health — 0 GitHub minutes).
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping-ready:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend readiness endpoint
+        run: |
+          curl --fail --silent --show-error --max-time 60 \
+            https://hitech-solutions-api.onrender.com/api/v1/ready

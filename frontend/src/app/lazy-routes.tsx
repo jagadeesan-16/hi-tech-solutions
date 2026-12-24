@@ -64,6 +64,9 @@ export const AdminSettingsPage = lazy(() =>
 export const AdminUsersPage = lazy(() =>
   import('@/features/auth/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage }))
 )
+export const AdminReportsPage = lazy(() =>
+  import('@/features/reports/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage }))
+)
 
 export function RouteLoader({ children }: { children: ReactNode }) {
   return (

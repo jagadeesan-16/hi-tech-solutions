@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Bot, Camera, LogOut, Package, Settings, Users, Wrench } from 'lucide-react'
+import { AlertTriangle, Bot, Camera, FileSpreadsheet, LogOut, Package, Settings, Users, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -60,6 +60,13 @@ const MODULES = [
     icon: Users,
     adminOnly: true,
     to: '/admin/users',
+  },
+  {
+    title: 'Reports & Downloads',
+    description: 'Sales summary, customer purchases, repairs, and Excel/CSV exports.',
+    icon: FileSpreadsheet,
+    adminOnly: true,
+    to: '/admin/reports',
   },
 ]
 

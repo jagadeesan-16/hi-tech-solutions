@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Clock, Loader2, Shield } from 'lucide-react'
+import { Clock, Loader2, Shield, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -20,6 +20,7 @@ export function AdminLoginPage() {
   const nextPath = sanitizeAdminNextPath(searchParams.get('next'), '/admin')
   const showExpiredBanner =
     sessionExpired || searchParams.get('reason') === 'session_expired'
+  const showNotAdminBanner = searchParams.get('reason') === 'not_admin'
 
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -56,6 +57,16 @@ export function AdminLoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {showNotAdminBanner ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p>Access denied. This account does not have Admin or Staff access.</p>
+            </div>
+          ) : null}
+
           {showExpiredBanner ? (
             <div
               role="alert"
@@ -134,6 +145,13 @@ export function AdminLoginPage() {
               <span>Sign in to Admin</span>
             </Button>
           </form>
+
+          <p className="text-center text-xs text-muted-foreground">
+            Authorized Admin &amp; Staff only.{' '}
+            <Link to="/" className="font-medium text-primary hover:underline">
+              Return to Home
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </section>

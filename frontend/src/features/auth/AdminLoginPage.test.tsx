@@ -42,4 +42,16 @@ describe('AdminLoginPage', () => {
 
     expect(screen.getByText(/your session expired after inactivity/i)).toBeInTheDocument()
   })
+
+  it('shows access denied alert when redirected for non-admin account', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/login?reason=not_admin']}>
+        <AuthProvider>
+          <AdminLoginPage />
+        </AuthProvider>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText(/access denied\. this account does not have admin or staff access/i)).toBeInTheDocument()
+  })
 })

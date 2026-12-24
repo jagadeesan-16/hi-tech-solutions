@@ -91,6 +91,15 @@ export function AdminDashboardPage() {
     }
   }, [meQuery.error, navigate, signOut])
 
+  // If backend returns 403 (valid login but NOT an active Admin/Staff), sign out cleanly and redirect with message.
+  useEffect(() => {
+    if (meQuery.error instanceof ApiError && meQuery.error.kind === 'forbidden') {
+      void signOut('manual').then(() => {
+        navigate('/admin/login?reason=not_admin', { replace: true })
+      })
+    }
+  }, [meQuery.error, navigate, signOut])
+
   const handleSignOut = async () => {
     setSigningOut(true)
     await signOut('manual')

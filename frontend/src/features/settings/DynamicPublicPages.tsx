@@ -31,7 +31,7 @@ export function ContactPage() {
         <Badge variant="outline">GPay Only</Badge>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
-        Live contact details managed dynamically in Admin Settings.
+        Call, WhatsApp, or visit our shop during working hours.
       </p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2">
@@ -44,7 +44,7 @@ export function ContactPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p className="font-medium text-foreground">
-              {data?.phone ?? 'Not configured yet — update in Admin → Business & GPay Settings'}
+              {data?.phone ?? 'Contact number coming soon.'}
             </p>
             <div className="flex flex-wrap gap-2">
               {telUrl ? (
@@ -101,7 +101,7 @@ export function ContactPage() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p className="whitespace-pre-line text-foreground">
-              {data?.address ?? 'Address pending confirmation in Admin Settings.'}
+              {data?.address ?? 'Shop address coming soon.'}
             </p>
             {data?.map_url ? (
               <a
@@ -130,7 +130,7 @@ export function ContactPage() {
             </p>
             <p>
               GPay Number:{' '}
-              <strong className="font-mono">{data?.effective_gpay_number ?? 'Not configured yet'}</strong>
+              <strong className="font-mono">{data?.effective_gpay_number ?? 'Shared upon order confirmation'}</strong>
             </p>
             {data?.gpay_upi_id ? (
               <p>
@@ -158,7 +158,7 @@ export function AboutPage() {
       </h1>
       <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">
         {data?.about_text ??
-          'HI-Tech Solutions offers mobile accessories, tempered glass, audio gear, mobile and laptop repairs, and CCTV installation & quotations. Update this description anytime from Admin → Business & GPay Settings.'}
+          'HI-TECH IT SOLUTIONS offers mobile accessories, tempered glass, audio gear, mobile and laptop repairs, and CCTV installation and quotations.'}
       </p>
       <div className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
         <div className="rounded-md border border-border p-4">
@@ -184,13 +184,10 @@ export function PrivacyPage() {
   })
   return (
     <section className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-      <Badge variant="outline">
-        {data?.is_approved_for_public ? 'Approved' : 'Draft Pending Owner Review'}
-      </Badge>
-      <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground">Privacy Notice</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Privacy Notice</h1>
       <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
         {data?.privacy_notice ??
-          "HI-Tech Solutions collects only the details needed to fulfill repair bookings, CCTV inquiries, and guest product orders. Edit and publish the reviewed privacy notice (aligned with India's DPDP Rules 2025) from Admin → Business & GPay Settings."}
+          'HI-TECH IT SOLUTIONS collects only the contact and order details needed to fulfill repair bookings, CCTV inquiries, and product orders. Please reach out via our Contact page with any privacy questions.'}
       </p>
     </section>
   )
@@ -203,13 +200,10 @@ export function TermsPage() {
   })
   return (
     <section className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-      <Badge variant="outline">
-        {data?.is_approved_for_public ? 'Approved' : 'Draft Pending Owner Review'}
-      </Badge>
-      <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground">Terms of Service</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Terms of Service</h1>
       <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
         {data?.terms_text ??
-          'All payments are accepted via Google Pay (GPay) only and verified by staff before order fulfillment. Repair prices and turnaround times are confirmed only after physical inspection. Edit these terms from Admin → Business & GPay Settings.'}
+          'All payments are accepted via Google Pay (GPay) only and verified by our team before order fulfillment. Repair prices and turnaround times are confirmed only after physical inspection.'}
       </p>
       {data?.warranty_policy ? (
         <div className="mt-6 rounded-md border border-border p-4">

@@ -15,7 +15,7 @@ const SERVICE_DETAILS = [
     title: 'Laptop Repair',
     icon: Laptop,
     description:
-      'Inspection and servicing workflow for laptops. Status updates are tracked per ticket once booking is enabled in Phase 5.',
+      'Inspection and servicing for laptops. Track status updates anytime using your repair ticket reference.',
   },
   {
     slug: 'cctv-installation',

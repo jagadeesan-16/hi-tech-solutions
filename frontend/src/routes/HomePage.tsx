@@ -16,7 +16,6 @@ import {
   getAvailabilityMeta,
   resolveImageUrl,
 } from '@/features/catalog/catalog-api'
-import { fetchApiHealth } from '@/lib/api-client'
 
 const OFFERINGS = [
   {
@@ -46,12 +45,6 @@ const OFFERINGS = [
 ]
 
 export function HomePage() {
-  const healthQuery = useQuery({
-    queryKey: ['api-health'],
-    queryFn: ({ signal }) => fetchApiHealth(signal),
-    retry: false,
-  })
-
   const featuredQuery = useQuery({
     queryKey: ['public-products', { featured: true, limit: 4 }],
     queryFn: ({ signal }) => fetchPublicProducts({ featured: true, limit: 4 }, signal),
@@ -64,21 +57,16 @@ export function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">Development Preview</Badge>
-              {healthQuery.isSuccess ? (
-                <Badge className="bg-primary text-primary-foreground">API Online</Badge>
-              ) : healthQuery.isError ? (
-                <Badge variant="secondary">API Offline</Badge>
-              ) : null}
+              <Badge variant="outline">Accessories • Repairs • CCTV</Badge>
             </div>
 
             <h1 className="mt-5 text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
               Practical tech accessories, repairs, and CCTV under one roof.
             </h1>
             <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-              HI-Tech Solutions serves customers across India with mobile accessories,
-              laptop and smartphone servicing, and CCTV installation quotations.
-              Live prices, stock, and contact details appear once approved and connected to the database.
+              HI-TECH IT SOLUTIONS offers mobile accessories, smartphone and laptop
+              servicing, and CCTV installation quotations — simple ordering, clear pricing,
+              and trusted local support.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -166,7 +154,7 @@ export function HomePage() {
             Products &amp; Services
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Every offering follows verified inventory and inspection-first service workflows.
+            Quality mobile accessories, honest repair diagnostics, and professional CCTV installation.
           </p>
         </div>
 
@@ -198,11 +186,11 @@ export function HomePage() {
             <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
             <div>
               <h3 className="text-sm font-semibold text-foreground">
-                No fabricated prices or availability
+                Transparent pricing &amp; live availability
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Catalog pricing and stock are served exclusively from the backend database.
-                No placeholder discounts or unverified authenticity claims are displayed.
+                Every product displays up-to-date pricing and stock status with clear GPay-only
+                payment verification and no hidden charges.
               </p>
             </div>
           </div>

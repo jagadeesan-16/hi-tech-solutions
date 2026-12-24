@@ -79,7 +79,10 @@ describe('DynamicPublicPages', () => {
       </>
     )
 
-    expect(await screen.findAllByText(/Draft Pending Owner Review/i)).toHaveLength(2)
+    expect(await screen.findByRole('heading', { name: /privacy notice/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /terms of service/i })).toBeInTheDocument()
+    expect(screen.queryByText(/admin settings/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/draft pending owner review/i)).not.toBeInTheDocument()
     expect(screen.getAllByText(/Google Pay \(GPay\) Only/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/16 hours daily/i)).toBeInTheDocument()
   })

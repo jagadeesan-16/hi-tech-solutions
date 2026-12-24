@@ -56,7 +56,7 @@ export const router = createBrowserRouter([
           <InfoPage
             badge="FAQ"
             title="Frequently asked questions"
-            description="Owner-approved FAQs and service policies are managed from the Admin Knowledge Base and power the built-in internal assistant."
+            description="Common questions about mobile accessories, repair inspections, CCTV quotations, and GPay payments will appear here soon."
           />
         ),
       },

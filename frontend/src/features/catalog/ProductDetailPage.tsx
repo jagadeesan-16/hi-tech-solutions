@@ -222,7 +222,7 @@ export function ProductDetailPage() {
                 {canOrder ? 'Order Now (No Login)' : 'Out of Stock'}
               </Button>
               <p className="mt-2 text-xs text-muted-foreground">
-                You will review and confirm your order details and server-calculated total before submitting.
+                You will review and confirm your order details and total before submitting.
               </p>
             </div>
           ) : orderStep === 'done' && createdOrder ? (
@@ -322,7 +322,7 @@ export function ProductDetailPage() {
                     </>
                   ) : (
                     <p className="text-xs text-muted-foreground">
-                      GPay payment details are not yet published in Business Settings. Our team will confirm the GPay number before payment.
+                      Our team will confirm the GPay number before payment.
                     </p>
                   )}
                 </div>
@@ -403,7 +403,7 @@ export function ProductDetailPage() {
                     <label className="flex items-start gap-2 text-xs">
                       <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
                       <span>
-                        I confirm this order request. Final total is calculated by the server. Payment is accepted via <strong>Google Pay (GPay) only</strong> and verified by staff.
+                        I confirm this order request. Final total is confirmed on submission. Payment is accepted via <strong>Google Pay (GPay) only</strong> and verified by our team.
                       </span>
                     </label>
                     <div className="flex gap-2">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { LogOut, Menu, Shield } from 'lucide-react'
+import { LogOut, Menu, Shield, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/auth-context'
 import { BrandLogo } from './BrandLogo'
@@ -16,7 +16,6 @@ const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
   { to: '/shop', label: 'Shop' },
   { to: '/services', label: 'Services' },
-  { to: '/book-service', label: 'Book Service' },
   { to: '/request-quotation', label: 'Quotation' },
   { to: '/track', label: 'Track' },
   { to: '/contact', label: 'Contact' },
@@ -28,22 +27,22 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/"
-          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="shrink-0 whitespace-nowrap rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <BrandLogo size="md" />
         </Link>
 
-        <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `nav-link-animated rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                `nav-link-animated shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isActive
                     ? 'text-foreground'
                     : 'text-muted-foreground hover:text-foreground'
@@ -55,23 +54,23 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {user ? (
             <>
               <Link
                 to="/admin"
-                className="hidden items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+                className="btn-modern hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
               >
-                <Shield className="size-4 text-primary" aria-hidden="true" />
+                <Shield className="size-3.5 text-primary" aria-hidden="true" />
                 <span>Admin</span>
               </Link>
               <Button
                 variant="ghost"
                 size="sm"
-                className="hidden md:inline-flex"
+                className="hidden shrink-0 whitespace-nowrap rounded-full lg:inline-flex"
                 onClick={() => void signOut('manual')}
               >
-                <LogOut className="size-4" aria-hidden="true" />
+                <LogOut className="size-3.5" aria-hidden="true" />
                 <span>Sign out</span>
               </Button>
             </>
@@ -79,9 +78,10 @@ export function SiteHeader() {
 
           <Link
             to="/book-service"
-            className="btn-modern btn-modern-primary hidden rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
+            className="btn-modern btn-modern-primary hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
           >
-            Book Repair
+            <Wrench className="size-3.5" aria-hidden="true" />
+            <span>Book Repair</span>
           </Link>
 
           <Sheet open={open} onOpenChange={setOpen}>
@@ -90,7 +90,7 @@ export function SiteHeader() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="md:hidden"
+                  className="lg:hidden"
                   aria-label="Open navigation menu"
                 />
               }
@@ -121,6 +121,14 @@ export function SiteHeader() {
                     {item.label}
                   </NavLink>
                 ))}
+                <NavLink
+                  to="/book-service"
+                  onClick={() => setOpen(false)}
+                  className="btn-modern btn-modern-primary mt-2 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                >
+                  <Wrench className="size-4" aria-hidden="true" />
+                  <span>Book Repair</span>
+                </NavLink>
                 {user ? (
                   <div className="mt-3 border-t border-border pt-3">
                     <div className="flex flex-col gap-1">

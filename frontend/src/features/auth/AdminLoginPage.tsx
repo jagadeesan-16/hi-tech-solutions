@@ -14,8 +14,7 @@ import {
 } from './auth-validation'
 
 export function AdminLoginPage() {
-  const { signInWithPassword, isConfigured, sessionExpired, clearExpiredFlag, idleTimeoutMinutes } =
-    useAuth()
+  const { signInWithPassword, isConfigured, sessionExpired, clearExpiredFlag } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const nextPath = sanitizeAdminNextPath(searchParams.get('next'), '/admin')
@@ -136,10 +135,6 @@ export function AdminLoginPage() {
               <span>Sign in to Admin</span>
             </Button>
           </form>
-
-          <p className="text-center text-xs text-muted-foreground">
-            Sessions expire automatically after {idleTimeoutMinutes} minutes of inactivity.
-          </p>
         </CardContent>
       </Card>
     </section>

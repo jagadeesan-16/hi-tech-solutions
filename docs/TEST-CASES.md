@@ -59,7 +59,7 @@ All automated tests run offline with zero paid APIs or external dependencies. Ma
 
 | ID | Scenario | Steps | Expected Result | Type |
 |---|---|---|---|---|
-| TC-020 | Admin login has no Google/signup/OTP | Render `/admin/login` | Email/password form + Forgot Password + 30-min idle notice only | Auto (`AdminLoginPage.test.tsx`) |
+| TC-020 | Admin login has no Google/signup/OTP | Render `/admin/login` | Email/password form + Forgot Password only (idle timeout stays enforced silently) | Auto (`AdminLoginPage.test.tsx`) |
 | TC-021 | Expired session shows clear alert | Visit `/admin/login?reason=session_expired` | Renders session expiry banner | Auto (`AdminLoginPage.test.tsx`) |
 | TC-022 | Unauthenticated access fails closed | Call all 22 `/admin/*` & `/staff/*` routes without JWT | All 22 return `401` with standard `{error: {code, message, requestId}}` | Auto (`test_full_lifecycle.py`) |
 | TC-023 | `STAFF` denied on all `ADMIN`-only routes | Call 10 `/admin/*` routes with `STAFF` role | All 10 return `403`; `/staff/*` reads return `200` | Auto (`test_full_lifecycle.py`) |

@@ -23,7 +23,7 @@ describe('AdminLoginPage', () => {
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sign in to admin/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /forgot password/i })).toBeInTheDocument()
-    expect(screen.getByText(/30 minutes of inactivity/i)).toBeInTheDocument()
+    expect(screen.queryByText(/30 minutes of inactivity/i)).not.toBeInTheDocument()
 
     expect(screen.queryByText(/google/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/create an account/i)).not.toBeInTheDocument()

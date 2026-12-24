@@ -32,7 +32,7 @@ async def get_or_default_settings(session: AsyncSession) -> BusinessSettings:
         return row
     return BusinessSettings(
         id=1,
-        business_name="HI-Tech Solutions",
+        business_name="HI-Tech-IT-Solutions",
         working_hours=DEFAULT_WORKING_HOURS,
         gpay_enabled=True,
         is_approved_for_public=False,
@@ -110,7 +110,7 @@ async def admin_update_settings(
     if row is None:
         row = BusinessSettings(
             id=1,
-            business_name="HI-Tech Solutions",
+            business_name="HI-Tech-IT-Solutions",
             working_hours=DEFAULT_WORKING_HOURS,
             gpay_enabled=True,
             is_approved_for_public=False,

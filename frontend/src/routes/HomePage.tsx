@@ -77,7 +77,7 @@ export function HomePage() {
               className="hero-stagger mt-4 text-base text-muted-foreground sm:text-lg"
               style={{ '--stagger': 2 } as React.CSSProperties}
             >
-              HI-TECH IT SOLUTIONS offers mobile accessories, smartphone and laptop
+              HI-Tech-IT-Solutions offers mobile accessories, smartphone and laptop
               servicing, and CCTV installation quotations — simple ordering, clear pricing,
               and trusted local support.
             </p>
@@ -123,7 +123,7 @@ export function HomePage() {
                 <span className="logo-emblem-wrap shadow-lg">
                   <img
                     src="/brand/logo.png"
-                    alt="HI-Tech Solutions emblem"
+                    alt="HI-Tech-IT-Solutions emblem"
                     width={224}
                     height={224}
                     className="size-56 rounded-full border border-border/80 object-cover"

@@ -87,7 +87,7 @@ export function SiteFooter() {
 
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {new Date().getFullYear()} {settings?.business_name ?? 'HI-TECH IT SOLUTIONS'}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {settings?.business_name ?? 'HI-Tech-IT-Solutions'}. All rights reserved.</p>
         </div>
       </div>
     </footer>

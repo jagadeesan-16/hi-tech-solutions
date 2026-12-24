@@ -18,7 +18,7 @@ export function BrandLogo({ size = 'md', showWordmark = true, className = '' }: 
       <span className="logo-emblem-wrap">
         <img
           src="/brand/logo.png"
-          alt="HI-Tech Solutions logo"
+          alt="HI-Tech-IT-Solutions logo"
           width={config.px}
           height={config.px}
           className={`${config.img} shrink-0 rounded-full object-cover ring-1 ring-border`}
@@ -26,7 +26,7 @@ export function BrandLogo({ size = 'md', showWordmark = true, className = '' }: 
       </span>
       {showWordmark ? (
         <span className={`${config.text} font-semibold tracking-tight text-foreground transition-colors group-hover/logo:text-foreground`}>
-          HI-Tech <span className="text-primary">Solutions</span>
+          HI-Tech-IT-<span className="text-primary">Solutions</span>
         </span>
       ) : null}
     </span>

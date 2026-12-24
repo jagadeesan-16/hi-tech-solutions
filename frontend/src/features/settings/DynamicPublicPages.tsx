@@ -20,13 +20,13 @@ export function ContactPage() {
   }
 
   const telUrl = buildTelUrl(data?.phone)
-  const waUrl = buildWhatsAppUrl(data?.effective_whatsapp, 'Hello HI-Tech Solutions, I have an inquiry.')
+  const waUrl = buildWhatsAppUrl(data?.effective_whatsapp, 'Hello HI-Tech-IT-Solutions, I have an inquiry.')
 
   return (
     <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Contact {data?.business_name ?? 'HI-Tech Solutions'}
+          Contact {data?.business_name ?? 'HI-Tech-IT-Solutions'}
         </h1>
         <Badge variant="outline">GPay Only</Badge>
       </div>
@@ -154,11 +154,11 @@ export function AboutPage() {
   return (
     <section className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
       <h1 className="text-3xl font-bold tracking-tight text-foreground">
-        About {data?.business_name ?? 'HI-Tech Solutions'}
+        About {data?.business_name ?? 'HI-Tech-IT-Solutions'}
       </h1>
       <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted-foreground">
         {data?.about_text ??
-          'HI-TECH IT SOLUTIONS offers mobile accessories, tempered glass, audio gear, mobile and laptop repairs, and CCTV installation and quotations.'}
+          'HI-Tech-IT-Solutions offers mobile accessories, tempered glass, audio gear, mobile and laptop repairs, and CCTV installation and quotations.'}
       </p>
       <div className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
         <div className="rounded-md border border-border p-4">
@@ -187,7 +187,7 @@ export function PrivacyPage() {
       <h1 className="text-3xl font-bold tracking-tight text-foreground">Privacy Notice</h1>
       <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
         {data?.privacy_notice ??
-          'HI-TECH IT SOLUTIONS collects only the contact and order details needed to fulfill repair bookings, CCTV inquiries, and product orders. Please reach out via our Contact page with any privacy questions.'}
+          'HI-Tech-IT-Solutions collects only the contact and order details needed to fulfill repair bookings, CCTV inquiries, and product orders. Please reach out via our Contact page with any privacy questions.'}
       </p>
     </section>
   )

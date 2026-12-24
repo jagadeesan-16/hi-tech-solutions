@@ -52,7 +52,7 @@ export function AdminLoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Admin Sign In</h1>
           <CardDescription>
-            Sign in with your HI-TECH IT SOLUTIONS admin or staff account.
+            Sign in with your HI-Tech-IT-Solutions admin or staff account.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

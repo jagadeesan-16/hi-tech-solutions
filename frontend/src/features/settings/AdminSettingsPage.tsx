@@ -233,7 +233,7 @@ export function AdminSettingsPage() {
                 <Input id="bs-gst" value={form.gst_number} onChange={(e) => setForm({ ...form, gst_number: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="bs-about" className="text-xs font-medium">About HI-Tech Solutions</label>
+                <label htmlFor="bs-about" className="text-xs font-medium">About HI-Tech-IT-Solutions</label>
                 <textarea id="bs-about" rows={3} value={form.about_text} onChange={(e) => setForm({ ...form, about_text: e.target.value })} className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
               </div>
               <div className="space-y-1.5">

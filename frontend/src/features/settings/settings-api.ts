@@ -78,7 +78,7 @@ export function buildGpayUpiUrl(params: {
     pn: params.businessName,
     am,
     cu: 'INR',
-    tn: `HI-Tech Solutions ${params.orderRef}`,
+    tn: `HI-Tech-IT-Solutions ${params.orderRef}`,
   })
   return `upi://pay?${sp.toString()}`
 }

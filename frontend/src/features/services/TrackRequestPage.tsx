@@ -206,7 +206,7 @@ export function TrackRequestPage() {
                       </>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        GPay payment number will be shared by HI-Tech Solutions before verification.
+                        GPay payment number will be shared by HI-Tech-IT-Solutions before verification.
                       </p>
                     )}
                   </div>

@@ -96,7 +96,7 @@ async def test_supabase_storage_upload_load_delete_and_traversal_block() -> None
         storage_backend="supabase",
         storage_bucket_products="product-images",
         supabase_url="https://example.supabase.co",
-        supabase_secret_key=SecretStr("test-secret-only"),
+        supabase_secret_key=SecretStr("sb_secret_test_only_value"),
     )
     product_id = uuid4()
     payload = b"\x89PNG\r\n\x1a\nfake"
@@ -108,6 +108,8 @@ async def test_supabase_storage_upload_load_delete_and_traversal_block() -> None
     assert storage_path.startswith(f"{SUPABASE_PATH_PREFIX}{product_id}/")
     assert post_route.called
     assert post_route.calls[0].request.headers["x-upsert"] == "false"
+    assert post_route.calls[0].request.headers["apikey"] == "sb_secret_test_only_value"
+    assert "authorization" not in {k.lower() for k in post_route.calls[0].request.headers.keys()}
 
     get_route = respx.get(url__startswith="https://example.supabase.co/storage/v1/object/product-images/").mock(
         return_value=httpx.Response(200, content=payload)

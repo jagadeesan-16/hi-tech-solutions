@@ -5,6 +5,7 @@ restricts uploads to JPEG/PNG/WebP up to 5 MB, blocks SVG/HTML/executables,
 and uses generated UUID filenames to prevent path traversal.
 """
 
+import logging
 from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID, uuid4
@@ -13,6 +14,8 @@ import httpx
 
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
+
+logger = logging.getLogger(__name__)
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 SUPABASE_PATH_PREFIX = "supabase://"
@@ -62,11 +65,14 @@ def _supabase_storage_headers(settings: Settings, *, content_type: str | None = 
             "Supabase Storage is not configured on the server.",
             status_code=503,
         )
-    secret = settings.supabase_secret_key.get_secret_value()
+    secret = settings.supabase_secret_key.get_secret_value().strip()
     headers = {
-        "Authorization": f"Bearer {secret}",
         "apikey": secret,
     }
+    # New sb_secret_* keys are NOT JWTs and must only be sent via `apikey`.
+    # Legacy service_role JWTs (eyJ...) still require Authorization: Bearer.
+    if secret.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {secret}"
     if content_type is not None:
         headers["Content-Type"] = content_type
         headers["x-upsert"] = "false"
@@ -142,7 +148,20 @@ async def save_product_image(
         raise AppError(ErrorCode.SERVICE_UNAVAILABLE, "Image storage upload failed.", status_code=503) from exc
 
     if resp.status_code >= 400:
-        raise AppError(ErrorCode.SERVICE_UNAVAILABLE, "Image storage rejected the upload.", status_code=503)
+        logger.warning(
+            "Supabase Storage rejected upload",
+            extra={
+                "storageOp": "upload",
+                "bucket": settings.storage_bucket_products,
+                "storageStatus": resp.status_code,
+                "storageError": resp.text[:300],
+            },
+        )
+        raise AppError(
+            ErrorCode.SERVICE_UNAVAILABLE,
+            f"Image storage rejected the upload (HTTP {resp.status_code}). Check bucket name and server key.",
+            status_code=503,
+        )
     return f"{SUPABASE_PATH_PREFIX}{object_path}"
 
 
@@ -162,6 +181,15 @@ async def load_product_image_bytes(settings: Settings, storage_path: str) -> byt
     if resp.status_code == 404:
         return None
     if resp.status_code >= 400:
+        logger.warning(
+            "Supabase Storage rejected download",
+            extra={
+                "storageOp": "download",
+                "bucket": settings.storage_bucket_products,
+                "storageStatus": resp.status_code,
+                "storageError": resp.text[:300],
+            },
+        )
         raise AppError(ErrorCode.SERVICE_UNAVAILABLE, "Could not retrieve product image.", status_code=503)
     return resp.content
 

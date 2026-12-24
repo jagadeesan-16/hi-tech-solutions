@@ -1,8 +1,15 @@
-import { Outlet } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
 
 export function MainLayout() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [pathname])
+
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
       <div aria-hidden="true" className="scroll-progress-bar" />
@@ -14,7 +21,9 @@ export function MainLayout() {
       </a>
       <SiteHeader />
       <main id="main-content" className="flex-1">
-        <Outlet />
+        <div key={pathname} className="page-transition">
+          <Outlet />
+        </div>
       </main>
       <SiteFooter />
     </div>

@@ -320,4 +320,114 @@
       animation-range: entry 0% entry 65%;
     }
   }
+
+  /* --- Physics-based button micro-interactions --- */
+  @keyframes button-sheen {
+    from {
+      transform: translateX(-140%) skewX(-18deg);
+    }
+    to {
+      transform: translateX(240%) skewX(-18deg);
+    }
+  }
+
+  .btn-modern {
+    --spring-fallback: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-ease: linear(0, 0.28 11%, 0.72 24%, 0.96 36%, 1.04 47%, 1.02 62%, 1 82%, 1);
+    position: relative;
+    overflow: hidden;
+    transition:
+      transform 0.28s var(--spring-fallback),
+      box-shadow 0.25s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease;
+    transition-timing-function: var(--spring-ease), ease, ease, ease, ease;
+  }
+
+  .btn-modern:not(:disabled):hover {
+    transform: translateY(-1.5px);
+  }
+
+  .btn-modern:not(:disabled):active {
+    transform: translateY(0.5px) scale(0.97);
+    transition-duration: 0.1s;
+  }
+
+  .btn-modern-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      oklch(0.99 0 0 / 26%),
+      transparent
+    );
+    transform: translateX(-140%) skewX(-18deg);
+    pointer-events: none;
+  }
+
+  .btn-modern-primary:not(:disabled):hover {
+    box-shadow: 0 10px 22px -10px oklch(0.42 0.125 158 / 58%);
+  }
+
+  .btn-modern-primary:not(:disabled):hover::before {
+    animation: button-sheen 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* --- Smooth SPA route / page transition --- */
+  @keyframes page-enter {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .page-transition {
+    animation: page-enter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* --- Animated header navigation underline --- */
+  .nav-link-animated {
+    position: relative;
+  }
+
+  .nav-link-animated::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 9999px;
+    background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .nav-link-animated:hover::after,
+  .nav-link-animated[aria-current='page']::after {
+    transform: scaleX(1);
+  }
+
+  /* --- Soft entry reveal for dynamically mounted alerts/dialogs/cards --- */
+  .fade-enter {
+    opacity: 1;
+    translate: 0;
+    transition: opacity 0.28s ease-out, translate 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @starting-style {
+    .fade-enter {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
 }

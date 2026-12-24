@@ -5,13 +5,18 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Quick Status
 
-- **Last Completed Phase:** **Phase 10 — PRODUCTION LIVE & VERIFIED** (`https://hi-tech-solutions.jackjagadeesh539.workers.dev` ↔ `https://hitech-solutions-api.onrender.com` ↔ Supabase PostgreSQL 17).
+- **Last Completed Phase:** **Phase 10 — PRODUCTION LIVE & VERIFIED** (`https://hi-tech-solutions.hitech-tvm.workers.dev` ↔ `https://hitech-solutions-api.onrender.com` ↔ Supabase PostgreSQL 17).
 - **Next Incomplete Phase:** **Phase 11 — Owner Go-Live Settings & Iteration** (enter real phone/address/16-hr window/GPay UPI in `/admin/settings`, upload initial products, run `TC-MAN-03`–`TC-MAN-09`).
 - **No external AI keys or `pgvector` cost required.**
 
 ---
 
 ## Checkpoint Log
+
+### 2026-12-24 — Production Domain Renamed, Owner Contact Info Saved & Storage Key Fix
+- Renamed Cloudflare Workers subdomain to `https://hi-tech-solutions.hitech-tvm.workers.dev` (frontend `200`, SPA `/admin/login` `200`, Render CORS `200` for `hitech-tvm` and `400` for old `jackjagadeesh539`).
+- Fixed Supabase Storage `sb_secret_` header handling in `backend/app/modules/catalog/uploads.py` (`apikey` header only, never `Authorization: Bearer` for non-JWT secret keys) + added safe status/error diagnostic logging (`8e7251e`).
+- Saved owner-verified `business_settings` (`HI-TECH IT SOLUTIONS`, `9150262653`, `prm.hitechmobileservice@gmail.com`, Mangalam - 606752, Tiruvannamalai; audit-logged) and granted `ADMIN` role to `prm.hitechmobileservice@gmail.com` (`4ba1d6b0-0fb8-4c0c-8d22-420902ab858c`).
 
 ### 2026-12-24 — PRODUCTION LIVE & VERIFIED (Cloudflare Workers Static Assets + Render + Supabase)
 - Deployed frontend at `https://hi-tech-solutions.jackjagadeesh539.workers.dev` (`wrangler.jsonc` SPA mode; removed conflicting `_redirects`).

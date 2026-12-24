@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "hi-tech-solutions",
+  "name": "hi-tech-it-solutions",
   "compatibility_date": "2026-12-22",
   "assets": {
     "directory": "./dist",

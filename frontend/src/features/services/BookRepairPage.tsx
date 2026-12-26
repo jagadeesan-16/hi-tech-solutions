@@ -1,15 +1,27 @@
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { submitGuestRepair, type DeviceType, type RepairPublicSummary } from './services-api'
+import { formatStatusLabel, submitGuestRepair, type DeviceType, type RepairPublicSummary } from './services-api'
+
+const VALID_DEVICE_TYPES: ReadonlySet<DeviceType> = new Set([
+  'MOBILE',
+  'LAPTOP',
+  'DESKTOP_PC',
+  'PC_BUILD',
+])
 
 export function BookRepairPage() {
+  const [searchParams] = useSearchParams()
+  const requestedType = searchParams.get('type') as DeviceType | null
+  const initialDeviceType: DeviceType =
+    requestedType && VALID_DEVICE_TYPES.has(requestedType) ? requestedType : 'MOBILE'
+
   const [step, setStep] = useState<'form' | 'confirm' | 'done'>('form')
-  const [deviceType, setDeviceType] = useState<DeviceType>('MOBILE')
+  const [deviceType, setDeviceType] = useState<DeviceType>(initialDeviceType)
   const [brand, setBrand] = useState('')
   const [model, setModel] = useState('')
   const [issue, setIssue] = useState('')
@@ -104,12 +116,17 @@ export function BookRepairPage() {
     )
   }
 
+  const isPcBuild = deviceType === 'PC_BUILD'
+
   return (
     <section className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight text-foreground">Book a Repair</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">
+        {isPcBuild ? 'Book PC Building Service' : 'Book a Repair'}
+      </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        No login required. Review and confirm your details before submitting. No repair price or
-        turnaround is promised before inspection.
+        {isPcBuild
+          ? 'Share your custom desktop PC requirements or upgrade needs. Review and confirm your details before submitting — final quote and build timeline are confirmed after review.'
+          : 'No login required. Review and confirm your details before submitting. No repair price or turnaround is promised before inspection.'}
       </p>
 
       <Card className="mt-6">
@@ -138,27 +155,55 @@ export function BookRepairPage() {
                   >
                     <option value="MOBILE">Mobile Phone</option>
                     <option value="LAPTOP">Laptop</option>
+                    <option value="DESKTOP_PC">Desktop PC Repair</option>
+                    <option value="PC_BUILD">PC Building Service</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="r-brand" className="text-xs font-medium">Brand *</label>
-                  <Input id="r-brand" required placeholder="Samsung, HP, Dell…" value={brand} onChange={(e) => setBrand(e.target.value)} />
+                  <label htmlFor="r-brand" className="text-xs font-medium">
+                    {isPcBuild ? 'Preferred Platform / Brand *' : 'Brand *'}
+                  </label>
+                  <Input
+                    id="r-brand"
+                    required
+                    placeholder={isPcBuild ? 'Intel, AMD, Custom Build…' : 'Samsung, HP, Dell…'}
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                  />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="r-model" className="text-xs font-medium">Model *</label>
-                <Input id="r-model" required placeholder="e.g., Galaxy A55 / Pavilion 15" value={model} onChange={(e) => setModel(e.target.value)} />
+                <label htmlFor="r-model" className="text-xs font-medium">
+                  {isPcBuild ? 'Build Purpose / Type *' : 'Model *'}
+                </label>
+                <Input
+                  id="r-model"
+                  required
+                  placeholder={
+                    isPcBuild
+                      ? 'e.g., Office PC, Gaming PC, Editing Workstation'
+                      : 'e.g., Galaxy A55 / Pavilion 15'
+                  }
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="r-issue" className="text-xs font-medium">Issue Description *</label>
+                <label htmlFor="r-issue" className="text-xs font-medium">
+                  {isPcBuild ? 'Requirements / Specs Needed *' : 'Issue Description *'}
+                </label>
                 <textarea
                   id="r-issue"
                   required
                   rows={3}
                   minLength={10}
-                  placeholder="Describe the problem clearly (at least 10 characters)"
+                  placeholder={
+                    isPcBuild
+                      ? 'Share budget range, preferred parts, software needs, or upgrade details (at least 10 characters)'
+                      : 'Describe the problem clearly (at least 10 characters)'
+                  }
                   value={issue}
                   onChange={(e) => setIssue(e.target.value)}
                   className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -188,9 +233,9 @@ export function BookRepairPage() {
           ) : (
             <div className="space-y-4 text-sm">
               <dl className="grid gap-2 rounded-md border border-border bg-muted/40 p-4 sm:grid-cols-2">
-                <div><dt className="text-xs text-muted-foreground">Device</dt><dd className="font-medium">{deviceType} — {brand} {model}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Service / Device</dt><dd className="font-medium">{formatStatusLabel(deviceType)} — {brand} {model}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Customer</dt><dd className="font-medium">{name} ({phone})</dd></div>
-                <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Issue</dt><dd className="font-medium">{issue}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">{isPcBuild ? 'Requirements' : 'Issue'}</dt><dd className="font-medium">{issue}</dd></div>
               </dl>
 
               <label className="flex items-start gap-2.5 text-sm">

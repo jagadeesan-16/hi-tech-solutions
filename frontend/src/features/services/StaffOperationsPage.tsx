@@ -222,7 +222,7 @@ export function StaffOperationsPage() {
                     </div>
                   </div>
                   <CardDescription>
-                    {r.device_type} — {r.brand} {r.model} • {r.customer_name} ({r.customer_phone})
+                    {formatStatusLabel(r.device_type)} — {r.brand} {r.model} • {r.customer_name} ({r.customer_phone})
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">{r.issue_description}</CardContent>

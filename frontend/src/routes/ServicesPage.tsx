@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { Camera, Laptop, Smartphone } from 'lucide-react'
+import { Camera, Cpu, Laptop, Smartphone } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const SERVICE_DETAILS = [
@@ -16,6 +16,13 @@ const SERVICE_DETAILS = [
     icon: Laptop,
     description:
       'Inspection and servicing for laptops. Track status updates anytime using your repair ticket reference.',
+  },
+  {
+    slug: 'pc-building',
+    title: 'PC Building & Repair',
+    icon: Cpu,
+    description:
+      'Custom desktop PC builds, RAM/SSD/GPU upgrades, diagnostics, and hardware repairs. Parts pricing and build timeline are confirmed after review.',
   },
   {
     slug: 'cctv-installation',
@@ -45,9 +52,21 @@ export function ServicesPage() {
         </p>
       </div>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {list.map((service) => {
           const Icon = service.icon
+          const targetUrl =
+            service.slug === 'cctv-installation'
+              ? '/request-quotation'
+              : service.slug === 'pc-building'
+                ? '/book-service?type=PC_BUILD'
+                : '/book-service'
+          const ctaLabel =
+            service.slug === 'cctv-installation'
+              ? 'Request Quotation'
+              : service.slug === 'pc-building'
+                ? 'Book PC Service'
+                : 'Book Inspection'
           return (
             <Card key={service.slug} className="card-lift scroll-reveal group flex flex-col hover:border-primary/50">
               <CardHeader>
@@ -59,16 +78,10 @@ export function ServicesPage() {
               <CardContent className="flex flex-1 flex-col justify-between gap-4">
                 <p className="text-sm text-muted-foreground">{service.description}</p>
                 <Link
-                  to={
-                    service.slug === 'cctv-installation'
-                      ? '/request-quotation'
-                      : '/book-service'
-                  }
+                  to={targetUrl}
                   className="inline-flex h-9 w-fit items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                 >
-                  {service.slug === 'cctv-installation'
-                    ? 'Request Quotation'
-                    : 'Book Inspection'}
+                  {ctaLabel}
                 </Link>
               </CardContent>
             </Card>

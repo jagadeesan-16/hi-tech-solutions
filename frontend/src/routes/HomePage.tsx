@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Camera,
+  Cpu,
   Headphones,
   Laptop,
   Pause,
@@ -38,6 +39,12 @@ const OFFERINGS = [
     description: 'Book an inspection before any repair estimate, diagnosis, or turnaround is confirmed.',
     icon: Wrench,
     to: '/services/mobile-repair',
+  },
+  {
+    title: 'PC Building & Repair',
+    description: 'Custom desktop PC assembly, hardware upgrades, troubleshooting, and repair.',
+    icon: Cpu,
+    to: '/services/pc-building',
   },
   {
     title: 'CCTV Installation & Quotes',
@@ -78,8 +85,8 @@ export function HomePage() {
               style={{ '--stagger': 2 } as React.CSSProperties}
             >
               HI-Tech-IT-Solutions offers mobile accessories, smartphone and laptop
-              servicing, and CCTV installation quotations — simple ordering, clear pricing,
-              and trusted local support.
+              servicing, custom PC building and repair, and CCTV installation quotations
+              — simple ordering, clear pricing, and trusted local support.
             </p>
 
             <div
@@ -208,11 +215,12 @@ export function HomePage() {
             Products &amp; Services
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Quality mobile accessories, honest repair diagnostics, and professional CCTV installation.
+            Quality mobile accessories, honest repair diagnostics, PC building &amp; repair, and
+            professional CCTV installation.
           </p>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {OFFERINGS.map((item) => {
             const Icon = item.icon
             return (

@@ -114,7 +114,7 @@ export function TrackRequestPage() {
             </div>
             <CardDescription>
               {result.kind === 'repair'
-                ? `${result.device_type} — ${result.brand} ${result.model}`
+                ? `${formatStatusLabel(result.device_type)} — ${result.brand} ${result.model}`
                 : result.kind === 'cctv'
                   ? `${result.property_type} • ${result.camera_count} cameras • ${result.site_city_area}`
                   : `${result.product_name} (${result.product_sku})`}

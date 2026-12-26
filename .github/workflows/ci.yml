@@ -54,4 +54,6 @@ jobs:
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync mypy app
       - run: uv run --no-sync pytest --cov=app
-      - run: uv run --no-sync pip-audit
+      # CVE-2026-137940 (Pillow <13.1.0) only affects TIFF mode "I" images passed to ImageMath.
+      # Unreachable here (JPEG/PNG/WebP magic bytes only; ImageMath unused). Remove once 13.1.0 is on PyPI.
+      - run: uv run --no-sync pip-audit --ignore-vuln CVE-2026-137940

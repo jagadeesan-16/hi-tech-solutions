@@ -4,6 +4,7 @@ Note: suitable for single-instance Render deployments. If horizontally scaled to
 multiple API replicas later, back this interface with a shared store.
 """
 
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -84,11 +85,35 @@ def classify_rate_limit(method: str, path: str) -> tuple[str, int] | None:
     return "default", 180
 
 
+def _is_private_proxy_ip(host: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return addr.is_private or addr.is_loopback
+
+
 def get_client_ip(request: Request) -> str:
-    """Use direct peer host by default (never blindly trust spoofed X-Forwarded-For)."""
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    """Resolve real client IP safely behind trusted internal reverse proxies (e.g., Render).
+
+    Public peer IPs are used directly (ignoring spoofed X-Forwarded-For headers).
+    When the immediate peer is a private/loopback proxy, walk X-Forwarded-For from
+    the right to find the nearest public client IP so attackers cannot spoof leftmost hops.
+    """
+    peer_host = request.client.host if request.client and request.client.host else ""
+    if not peer_host:
+        return "unknown"
+    if _is_private_proxy_ip(peer_host):
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            for candidate in reversed([part.strip() for part in xff.split(",") if part.strip()]):
+                try:
+                    ip = ipaddress.ip_address(candidate)
+                except ValueError:
+                    continue
+                if not (ip.is_private or ip.is_loopback):
+                    return str(ip)
+    return peer_host
 
 
 def rate_limit_response(retry_after: int, request_id: str) -> JSONResponse:

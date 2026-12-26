@@ -395,6 +395,12 @@ export function AdminProductsPage() {
     setBulkResult(null)
     setBulkError(null)
     setBulkFileName(file.name)
+    if (file.size > 1_048_576) {
+      setBulkHeaderError('CSV file is too large (max 1 MB). Split into smaller files and try again.')
+      setBulkRows([])
+      if (csvInputRef.current) csvInputRef.current.value = ''
+      return
+    }
     try {
       const text = await file.text()
       const { rows, headerError } = parseProductsCsv(text)

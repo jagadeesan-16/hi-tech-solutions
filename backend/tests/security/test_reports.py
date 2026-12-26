@@ -29,6 +29,8 @@ def test_csv_formula_injection_sanitized() -> None:
     assert sanitize_csv_cell("+1+1") == "'+1+1"
     assert sanitize_csv_cell("-100") == "'-100"
     assert sanitize_csv_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert sanitize_csv_cell("  =HYPERLINK('https://evil.example')") == "'  =HYPERLINK('https://evil.example')"
+    assert sanitize_csv_cell("\n=cmd|'/C calc'!A0") == "'\n=cmd|'/C calc'!A0"
     assert sanitize_csv_cell("Normal Name") == "Normal Name"
     assert sanitize_csv_cell(None) == ""
 

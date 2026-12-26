@@ -172,13 +172,15 @@ async def revoke_role(
         raise NotFoundError(f"User does not have the {role.value} role.")
 
     if role == AppRole.ADMIN:
-        active_admins_stmt = (
-            select(func.count(func.distinct(UserRole.user_id)))
+        # Lock active ADMIN role rows so concurrent revocations cannot lock out all admins.
+        locked_admins_stmt = (
+            select(UserRole.user_id)
             .join(Profile, Profile.id == UserRole.user_id)
             .where(UserRole.role == AppRole.ADMIN.value, Profile.is_active.is_(True))
+            .with_for_update(of=UserRole)
         )
-        active_admin_count = int((await session.execute(active_admins_stmt)).scalar_one())
-        if active_admin_count <= 1:
+        active_admin_ids = set((await session.execute(locked_admins_stmt)).scalars().all())
+        if len(active_admin_ids) <= 1:
             raise ConflictError("Cannot revoke the last active ADMIN role.")
 
     await session.delete(target_assignment)

@@ -19,16 +19,16 @@ from app.modules.services.models import CctvRequest, GuestOrder, RepairRequest
 
 reports_router = APIRouter(prefix="/admin/reports", tags=["admin-reports"])
 
-_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 _CLOSED_REPAIR_STATUSES = ("COMPLETED", "CANCELLED")
 
 
 def sanitize_csv_cell(value: Any) -> str:
-    """Neutralize spreadsheet formula injection (CWE-1236) before writing to CSV."""
+    """Neutralize spreadsheet formula injection (CWE-1236) including leading whitespace."""
     if value is None:
         return ""
     text = str(value)
-    if text and text[0] in _CSV_FORMULA_PREFIXES:
+    if text and (text[0] in _CSV_FORMULA_PREFIXES or text.lstrip(" ")[:1] in _CSV_FORMULA_PREFIXES):
         return f"'{text}"
     return text
 

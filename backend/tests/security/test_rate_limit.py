@@ -1,12 +1,13 @@
 """Security tests for sliding-window rate limiting."""
 
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
 
 from app.core.config import Settings
-from app.core.rate_limit import SlidingWindowRateLimiter, classify_rate_limit
+from app.core.rate_limit import SlidingWindowRateLimiter, classify_rate_limit, get_client_ip
 from app.main import create_app
 from app.modules.auth.deps import get_db_session
 
@@ -56,3 +57,19 @@ async def test_track_endpoint_returns_429_after_limit() -> None:
         # Health probe remains exempt.
         health = await client.get("/api/v1/health")
         assert health.status_code == 200
+
+
+def test_get_client_ip_anti_spoofing_and_private_proxy() -> None:
+    # Public peer cannot spoof X-Forwarded-For.
+    public_req = SimpleNamespace(
+        client=SimpleNamespace(host="1.1.1.1"),
+        headers={"x-forwarded-for": "8.8.8.8"},
+    )
+    assert get_client_ip(public_req) == "1.1.1.1"  # type: ignore[arg-type]
+
+    # Behind a private Render proxy (10.x.x.x), rightmost global hop wins (leftmost spoof ignored).
+    proxied_req = SimpleNamespace(
+        client=SimpleNamespace(host="10.237.27.12"),
+        headers={"x-forwarded-for": "9.9.9.9, 8.8.8.8, 10.0.0.5"},
+    )
+    assert get_client_ip(proxied_req) == "8.8.8.8"  # type: ignore[arg-type]

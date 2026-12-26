@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -344,9 +345,13 @@ async def accept_quotation_guest(
     reference_no: str,
     phone: str,
 ) -> Quotation:
+    # Lock quotation row to prevent concurrent double-acceptance race conditions.
     quote = (
         await session.execute(
-            select(Quotation).options(selectinload(Quotation.cctv_request)).where(Quotation.id == quotation_id)
+            select(Quotation)
+            .options(selectinload(Quotation.cctv_request))
+            .where(Quotation.id == quotation_id)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if quote is None:
@@ -445,7 +450,17 @@ async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateReq
         aggregate_id=str(order.id),
         payload={"order_no": order.order_no, "total_paise": total_paise, "sku": product.sku},
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        if payload.idempotency_key:
+            existing_retry = (
+                await session.execute(select(GuestOrder).where(GuestOrder.idempotency_key == payload.idempotency_key))
+            ).scalar_one_or_none()
+            if existing_retry is not None:
+                return existing_retry
+        raise ConflictError("Order request conflicted with a concurrent submission. Please retry.") from None
     await session.refresh(order)
     return order
 
@@ -463,12 +478,31 @@ async def update_guest_order_status(
     actor_id: UUID,
     request_id: str | None = None,
 ) -> GuestOrder:
-    order = (await session.execute(select(GuestOrder).where(GuestOrder.id == order_id))).scalar_one_or_none()
+    order = (
+        await session.execute(select(GuestOrder).where(GuestOrder.id == order_id).with_for_update())
+    ).scalar_one_or_none()
     if order is None:
         raise NotFoundError("Order not found.")
     validate_transition(ORDER_TRANSITIONS, order.status, new_status)
     old = order.status
     order.status = new_status
+
+    # Release reserved stock atomically when cancelling a previously active order.
+    if new_status == "CANCELLED" and old != "CANCELLED":
+        product = (
+            await session.execute(select(Product).where(Product.id == order.product_id).with_for_update())
+        ).scalar_one_or_none()
+        if product is not None and product.track_inventory:
+            product.reserved_quantity = max(0, product.reserved_quantity - order.quantity)
+            session.add(
+                InventoryMovement(
+                    product_id=product.id,
+                    delta_quantity=order.quantity,
+                    quantity_after=max(0, product.stock_quantity - product.reserved_quantity),
+                    reason=f"Released reservation for cancelled order {order.order_no}",
+                    actor_id=actor_id,
+                )
+            )
 
     record_audit_log(
         session,
@@ -493,17 +527,37 @@ async def verify_guest_order_payment(
     actor_id: UUID,
     request_id: str | None = None,
 ) -> GuestOrder:
-    order = (await session.execute(select(GuestOrder).where(GuestOrder.id == order_id))).scalar_one_or_none()
+    order = (
+        await session.execute(select(GuestOrder).where(GuestOrder.id == order_id).with_for_update())
+    ).scalar_one_or_none()
     if order is None:
         raise NotFoundError("Order not found.")
+    if order.status == "CANCELLED" and payment_status == "VERIFIED":
+        raise ConflictError("Cannot mark a cancelled order as payment verified.")
+
+    cleaned_utr = gpay_utr.strip() if gpay_utr is not None else None
+    if cleaned_utr:
+        duplicate_utr = (
+            await session.execute(
+                select(GuestOrder.id).where(
+                    GuestOrder.gpay_utr == cleaned_utr,
+                    GuestOrder.id != order.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if duplicate_utr is not None:
+            raise ConflictError("This GPay UTR reference is already linked to another order.")
 
     old = order.payment_status
     order.payment_status = payment_status
     if gpay_utr is not None:
-        order.gpay_utr = gpay_utr.strip() or None
+        order.gpay_utr = cleaned_utr or None
     if payment_status == "VERIFIED":
         order.payment_verified_at = datetime.now(UTC)
         order.payment_verified_by = actor_id
+    else:
+        order.payment_verified_at = None
+        order.payment_verified_by = None
 
     record_audit_log(
         session,

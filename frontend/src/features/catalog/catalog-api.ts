@@ -238,3 +238,72 @@ export function deleteAdminProductImage(productId: string, imageId: string) {
     authenticated: true,
   })
 }
+
+export interface BulkImportItemPayload {
+  name: string
+  category_name: string | null
+  sku: string | null
+  price_paise: number
+  stock_quantity: number
+  compatibility: string | null
+  description: string | null
+  is_published: boolean
+}
+
+export interface BulkImportResponse {
+  created_count: number
+  skipped_count: number
+  error_count: number
+  results: Array<{
+    row_number: number
+    name: string
+    sku: string | null
+    status: 'created' | 'skipped_duplicate' | 'error'
+    message: string
+  }>
+}
+
+export function bulkImportAdminProducts(items: BulkImportItemPayload[]) {
+  return apiRequest<BulkImportResponse>('/admin/products/bulk-import', {
+    method: 'POST',
+    authenticated: true,
+    body: { items },
+  })
+}
+
+export function duplicateAdminProduct(
+  productId: string,
+  body: {
+    name: string
+    sku?: string | null
+    price_paise?: number | null
+    stock_quantity: number
+    copy_image: boolean
+    is_published: boolean
+  }
+) {
+  return apiRequest<AdminProduct>(`/admin/products/${productId}/duplicate`, {
+    method: 'POST',
+    authenticated: true,
+    body,
+  })
+}
+
+export interface OptimizeImagesResponse {
+  optimized_count: number
+  skipped_count: number
+  remaining_count: number
+  saved_bytes: number
+}
+
+export function optimizeAdminProductImages(body: { batch_size?: number; min_bytes?: number } = {}) {
+  return apiRequest<OptimizeImagesResponse>('/admin/products/optimize-images', {
+    method: 'POST',
+    authenticated: true,
+    body: {
+      batch_size: body.batch_size ?? 8,
+      min_bytes: body.min_bytes ?? 250_000,
+    },
+    timeoutMs: 60_000,
+  })
+}

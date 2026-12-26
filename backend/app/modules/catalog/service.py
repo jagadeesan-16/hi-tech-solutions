@@ -13,15 +13,22 @@ from app.modules.auth.service import record_audit_log
 from app.modules.catalog.models import Category, InventoryMovement, Product, ProductImage
 from app.modules.catalog.schemas import (
     AvailabilityStatus,
+    BulkImportRowResult,
+    BulkProductRow,
     CategoryCreateRequest,
     CategoryUpdateRequest,
     ProductCreateRequest,
+    ProductDuplicateRequest,
     ProductSort,
     ProductUpdateRequest,
 )
 from app.modules.catalog.uploads import (
+    SUPABASE_PATH_PREFIX,
     delete_product_image,
     detect_allowed_image_type,
+    load_product_image_bytes,
+    optimize_image_bytes,
+    resolve_image_file,
     save_product_image,
 )
 
@@ -422,6 +429,7 @@ async def add_product_image(
 ) -> ProductImage:
     product = await get_product_by_id(session, product_id)
     mime_type, ext = detect_allowed_image_type(data)
+    data, mime_type, ext = optimize_image_bytes(data, mime_type=mime_type, ext=ext)
     storage_path = await save_product_image(settings, product.id, data, mime_type=mime_type, ext=ext)
 
     has_existing = bool(product.images)
@@ -487,3 +495,299 @@ async def get_image_record(session: AsyncSession, image_id: UUID) -> ProductImag
     if image is None:
         raise NotFoundError("Image not found.")
     return image
+
+
+def _generate_sku_from_name(name: str, existing_skus: set[str]) -> str:
+    tokens = [tok for tok in re.sub(r"[^A-Za-z0-9]+", " ", name.upper()).split() if tok]
+    base = "-".join(tokens[:3])[:20] or "ITEM"
+    candidate = base
+    counter = 2
+    while candidate in existing_skus:
+        candidate = f"{base}-{counter}"
+        counter += 1
+    return candidate
+
+
+async def _ensure_unique_slug(session: AsyncSession, base_name: str, used_slugs: set[str]) -> str:
+    try:
+        base = slugify(base_name)
+    except AppError:
+        base = "product"
+    candidate = base
+    counter = 2
+    while candidate in used_slugs:
+        candidate = f"{base[:170]}-{counter}"
+        counter += 1
+    used_slugs.add(candidate)
+    return candidate
+
+
+async def bulk_import_products(
+    session: AsyncSession,
+    *,
+    items: list[BulkProductRow],
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> tuple[int, int, int, list[BulkImportRowResult]]:
+    existing_skus = set((await session.execute(select(Product.sku))).scalars().all())
+    used_slugs = set((await session.execute(select(Product.slug))).scalars().all())
+    categories_by_slug: dict[str, Category] = {
+        cat.slug: cat for cat in (await session.execute(select(Category))).scalars().all()
+    }
+
+    created = 0
+    skipped = 0
+    errors = 0
+    results: list[BulkImportRowResult] = []
+
+    for idx, row in enumerate(items, start=1):
+        name = row.name.strip()
+        if len(name) < 2:
+            errors += 1
+            results.append(
+                BulkImportRowResult(
+                    row_number=idx, name=row.name, sku=row.sku, status="error", message="Name is too short."
+                )
+            )
+            continue
+
+        raw_sku = row.sku.strip().upper() if row.sku and row.sku.strip() else None
+        if raw_sku and raw_sku in existing_skus:
+            skipped += 1
+            results.append(
+                BulkImportRowResult(
+                    row_number=idx,
+                    name=name,
+                    sku=raw_sku,
+                    status="skipped_duplicate",
+                    message=f"SKU '{raw_sku}' already exists.",
+                )
+            )
+            continue
+
+        sku = raw_sku or _generate_sku_from_name(name, existing_skus)
+        existing_skus.add(sku)
+        slug = await _ensure_unique_slug(session, name, used_slugs)
+
+        category_id: UUID | None = None
+        if row.category_name and row.category_name.strip():
+            cat_name = row.category_name.strip()[:100]
+            try:
+                cat_slug = slugify(cat_name)[:120]
+            except AppError:
+                cat_slug = ""
+            if cat_slug:
+                existing_cat = categories_by_slug.get(cat_slug)
+                if existing_cat is None:
+                    existing_cat = Category(name=cat_name, slug=cat_slug, is_active=True)
+                    session.add(existing_cat)
+                    await session.flush()
+                    categories_by_slug[cat_slug] = existing_cat
+                category_id = existing_cat.id
+
+        product = Product(
+            name=name,
+            slug=slug,
+            sku=sku,
+            category_id=category_id,
+            description=row.description.strip() if row.description and row.description.strip() else None,
+            compatibility=row.compatibility.strip() if row.compatibility and row.compatibility.strip() else None,
+            price_paise=row.price_paise,
+            stock_quantity=row.stock_quantity,
+            track_inventory=True,
+            is_published=row.is_published,
+            is_featured=False,
+        )
+        session.add(product)
+        await session.flush()
+
+        if row.stock_quantity > 0:
+            session.add(
+                InventoryMovement(
+                    product_id=product.id,
+                    delta_quantity=row.stock_quantity,
+                    quantity_after=row.stock_quantity,
+                    reason="Bulk CSV import initial stock",
+                    actor_id=actor_id,
+                )
+            )
+
+        created += 1
+        results.append(
+            BulkImportRowResult(row_number=idx, name=name, sku=sku, status="created", message="Imported successfully.")
+        )
+
+    record_audit_log(
+        session,
+        actor_id=actor_id,
+        action="product.bulk_imported",
+        entity_type="product",
+        entity_id="bulk",
+        summary=f"Bulk imported {created} product(s) ({skipped} duplicate, {errors} error)",
+        metadata={"created": created, "skipped": skipped, "errors": errors},
+        request_id=request_id,
+    )
+    await session.commit()
+    return created, skipped, errors, results
+
+
+async def duplicate_product(
+    session: AsyncSession,
+    *,
+    settings: Settings,
+    source_id: UUID,
+    payload: ProductDuplicateRequest,
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> Product:
+    source = await get_product_by_id(session, source_id)
+    existing_skus = set((await session.execute(select(Product.sku))).scalars().all())
+    used_slugs = set((await session.execute(select(Product.slug))).scalars().all())
+
+    new_name = payload.name.strip()
+    raw_sku = payload.sku.strip().upper() if payload.sku and payload.sku.strip() else None
+    if raw_sku and raw_sku in existing_skus:
+        raise ConflictError(f"SKU '{raw_sku}' already exists.")
+    new_sku = raw_sku or _generate_sku_from_name(new_name, existing_skus)
+    new_slug = await _ensure_unique_slug(session, new_name, used_slugs)
+
+    clone = Product(
+        name=new_name,
+        slug=new_slug,
+        sku=new_sku,
+        category_id=source.category_id,
+        description=source.description,
+        compatibility=source.compatibility,
+        price_paise=payload.price_paise if payload.price_paise is not None else source.price_paise,
+        stock_quantity=payload.stock_quantity,
+        track_inventory=source.track_inventory,
+        is_published=payload.is_published,
+        is_featured=False,
+    )
+    session.add(clone)
+    await session.flush()
+
+    if payload.stock_quantity > 0:
+        session.add(
+            InventoryMovement(
+                product_id=clone.id,
+                delta_quantity=payload.stock_quantity,
+                quantity_after=payload.stock_quantity,
+                reason=f"Initial stock (duplicated from {source.sku})",
+                actor_id=actor_id,
+            )
+        )
+
+    if payload.copy_image and source.images:
+        src_img = source.images[0]
+        raw_bytes: bytes | None = None
+        if src_img.storage_path.startswith(SUPABASE_PATH_PREFIX):
+            raw_bytes = await load_product_image_bytes(settings, src_img.storage_path)
+        else:
+            local_file = resolve_image_file(src_img.storage_path)
+            if local_file is not None:
+                raw_bytes = local_file.read_bytes()
+        if raw_bytes:
+            mime_type, ext = detect_allowed_image_type(raw_bytes)
+            raw_bytes, mime_type, ext = optimize_image_bytes(raw_bytes, mime_type=mime_type, ext=ext)
+            new_path = await save_product_image(settings, clone.id, raw_bytes, mime_type=mime_type, ext=ext)
+            session.add(
+                ProductImage(
+                    product_id=clone.id,
+                    storage_path=new_path,
+                    mime_type=mime_type,
+                    size_bytes=len(raw_bytes),
+                    alt_text=new_name[:200],
+                    is_primary=True,
+                    sort_order=0,
+                )
+            )
+
+    record_audit_log(
+        session,
+        actor_id=actor_id,
+        action="product.duplicated",
+        entity_type="product",
+        entity_id=str(clone.id),
+        summary=f"Duplicated '{source.sku}' into '{clone.name}' ({clone.sku})",
+        metadata={"source_id": str(source.id), "copy_image": payload.copy_image},
+        request_id=request_id,
+    )
+    await session.commit()
+    return await get_product_by_id(session, clone.id)
+
+
+async def optimize_existing_images(
+    session: AsyncSession,
+    *,
+    settings: Settings,
+    batch_size: int,
+    min_bytes: int,
+    actor_id: UUID,
+    request_id: str | None = None,
+) -> tuple[int, int, int, int]:
+    """Compress a small batch of oversized product images to WebP safely without downtime.
+
+    Returns (optimized_count, skipped_count, remaining_count, saved_bytes).
+    """
+    stmt = (
+        select(ProductImage)
+        .where(ProductImage.size_bytes >= min_bytes)
+        .order_by(ProductImage.size_bytes.desc())
+        .limit(batch_size)
+    )
+    images = list((await session.execute(stmt)).scalars().all())
+    optimized_count = 0
+    skipped_count = 0
+    saved_bytes = 0
+    processed_ids: list[UUID] = []
+
+    for img in images:
+        processed_ids.append(img.id)
+        if img.storage_path.startswith(SUPABASE_PATH_PREFIX):
+            raw_bytes = await load_product_image_bytes(settings, img.storage_path)
+        else:
+            local_file = resolve_image_file(img.storage_path)
+            raw_bytes = local_file.read_bytes() if local_file is not None else None
+
+        if raw_bytes is None:
+            skipped_count += 1
+            continue
+
+        ext = "webp" if img.mime_type == "image/webp" else ("png" if img.mime_type == "image/png" else "jpg")
+        new_data, new_mime, new_ext = optimize_image_bytes(raw_bytes, mime_type=img.mime_type, ext=ext)
+        if len(new_data) >= len(raw_bytes):
+            skipped_count += 1
+            continue
+
+        old_path = img.storage_path
+        new_path = await save_product_image(settings, img.product_id, new_data, mime_type=new_mime, ext=new_ext)
+        delta = len(raw_bytes) - len(new_data)
+        img.storage_path = new_path
+        img.mime_type = new_mime
+        img.size_bytes = len(new_data)
+        await session.commit()
+        await delete_product_image(settings, old_path)
+
+        optimized_count += 1
+        saved_bytes += delta
+
+    remaining_stmt = select(func.count()).select_from(ProductImage).where(ProductImage.size_bytes >= min_bytes)
+    if skipped_count > 0 and processed_ids:
+        remaining_stmt = remaining_stmt.where(ProductImage.id.notin_(processed_ids))
+    remaining_count = int((await session.execute(remaining_stmt)).scalar_one())
+
+    if optimized_count > 0:
+        record_audit_log(
+            session,
+            actor_id=actor_id,
+            action="product.images_optimized",
+            entity_type="product_image",
+            entity_id=None,
+            summary=f"Optimized {optimized_count} oversized product image(s), saved {saved_bytes / 1048576:.1f} MB",
+            metadata={"optimized_count": optimized_count, "skipped_count": skipped_count, "saved_bytes": saved_bytes},
+            request_id=request_id,
+        )
+        await session.commit()
+
+    return optimized_count, skipped_count, remaining_count, saved_bytes

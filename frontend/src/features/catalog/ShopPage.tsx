@@ -59,7 +59,7 @@ export function ShopPage() {
               : 'Product Catalog'}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Live prices and availability served directly from the database. No account required to browse.
+            Browse accessories with up-to-date pricing and availability.
           </p>
         </div>
 
@@ -168,9 +168,10 @@ export function ShopPage() {
       ) : (
         <>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {productsQuery.data?.items.map((product) => {
+            {productsQuery.data?.items.map((product, index) => {
               const primaryImage = product.images[0]
               const badge = getAvailabilityMeta(product.availability)
+              const isAboveFold = index < 4
               return (
                 <Link
                   key={product.id}
@@ -183,8 +184,12 @@ export function ShopPage() {
                         <img
                           src={resolveImageUrl(primaryImage.url)}
                           alt={primaryImage.alt_text ?? product.name}
+                          width={400}
+                          height={400}
                           className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                          loading="lazy"
+                          loading={isAboveFold ? undefined : 'lazy'}
+                          fetchPriority={index === 0 ? 'high' : undefined}
+                          decoding="async"
                         />
                       ) : (
                         <div className="flex size-full items-center justify-center text-muted-foreground">

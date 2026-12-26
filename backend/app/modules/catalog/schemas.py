@@ -154,3 +154,62 @@ class InventoryMovementResponse(BaseModel):
     reason: str
     actor_id: UUID | None
     created_at: datetime
+
+
+class BulkProductRow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=180)
+    category_name: str | None = Field(default=None, max_length=100)
+    sku: str | None = Field(default=None, max_length=80)
+    price_paise: int = Field(ge=0, le=100_000_000)
+    stock_quantity: int = Field(default=0, ge=0, le=1_000_000)
+    compatibility: str | None = Field(default=None, max_length=240)
+    description: str | None = Field(default=None, max_length=4000)
+    is_published: bool = False
+
+
+class BulkImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[BulkProductRow] = Field(min_length=1, max_length=250)
+
+
+class BulkImportRowResult(BaseModel):
+    row_number: int
+    name: str
+    sku: str | None
+    status: Literal["created", "skipped_duplicate", "error"]
+    message: str
+
+
+class BulkImportResponse(BaseModel):
+    created_count: int
+    skipped_count: int
+    error_count: int
+    results: list[BulkImportRowResult]
+
+
+class ProductDuplicateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=180)
+    sku: str | None = Field(default=None, max_length=80)
+    price_paise: int | None = Field(default=None, ge=0, le=100_000_000)
+    stock_quantity: int = Field(default=0, ge=0, le=1_000_000)
+    copy_image: bool = True
+    is_published: bool = False
+
+
+class OptimizeImagesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    batch_size: int = Field(default=8, ge=1, le=20)
+    min_bytes: int = Field(default=250_000, ge=50_000, le=5_000_000)
+
+
+class OptimizeImagesResponse(BaseModel):
+    optimized_count: int
+    skipped_count: int
+    remaining_count: int
+    saved_bytes: int

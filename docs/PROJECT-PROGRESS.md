@@ -13,6 +13,14 @@ Primary source of truth: [HI-Tech-Solutions-Project-Instructions-UPDATED.md](../
 
 ## Checkpoint Log
 
+### 2026-12-26 — Image Speed/Caching Fix, Server WebP Optimization, Keep-Alive Retry & Bulk Catalog Tools
+- **Fixed critical image cache bug** in `backend/app/main.py`: global middleware previously overwrote `Cache-Control: public, max-age=31536000, immutable` on `/api/v1/catalog/images/{id}` with `no-store`. Images now carry immutable cache headers, `ETag` / `304 Not Modified`, and `?v={size_bytes}` cache-busting so Cloudflare CDN and browsers cache photos instead of re-downloading 4 MB JPEGs on every view.
+- **Added bounded in-memory LRU cache (24 MB cap)** and **server-side Pillow WebP optimization** (`optimize_image_bytes`: EXIF auto-rotate, max 1200px longest side, WebP q=78, `Image.MAX_IMAGE_PIXELS` bomb guard) in `backend/app/modules/catalog/uploads.py`, plus `POST /api/v1/admin/products/optimize-images` (`require_admin`, batched & audited) and an **`Optimize Large Photos (N)`** button in `/admin/products` so the owner can shrink all 68 existing live photos (275.6 MB) directly on Render Free with zero CLI/secret copying. (`backend/app/scripts/optimize_images.py` is also available for local runs.)
+- **Improved frontend image loading** (`ShopPage.tsx`, `ProductDetailPage.tsx`, `HomePage.tsx`): added `width`/`height`, `decoding="async"`, `fetchPriority="high"` on LCP images, eager load for above-the-fold shop cards, and lazy loading below the fold; removed remaining database wording on `ShopPage.tsx`.
+- **Hardened `.github/workflows/keep-alive.yml`** (fixed `exit code 22` transient failure): warms `/api/v1/health` first, retries `/api/v1/ready` up to 5 times, and prints HTTP status & response body clearly on failure.
+- **Completed 4-in-1 Bulk Product & Image Tools** (`/admin/products`): **Download CSV Template + Bulk Import CSV** (preview table, red per-row errors, auto-SKU), **Duplicate Product** (optional photo copy), **Missing Photos (N)** filter, and **automatic client-side image compression** (`image-compress.ts`).
+- Verified: backend `ruff`, `mypy --strict` (47 files), **66/66 pytest passed**; frontend `eslint`, `tsc -b --noEmit`, **25/25 Vitest passed**, `vite build` clean.
+
 ### 2026-12-24 — Admin Reports & CSV Exports Dashboard + Daily DB Keep-Alive
 - Added `ADMIN`-only reporting module (`backend/app/modules/reports/`): `GET /api/v1/admin/reports/summary` (KPIs, top purchased products, recent orders) + 4 formula-safe UTF-8-BOM CSV exports (`orders.csv`, `customers.csv`, `repairs.csv`, `cctv.csv`) with `CWE-1236` neutralization, `nosniff`, `no-store`, and audit logging.
 - Built `/admin/reports` (`frontend/src/features/reports/reports-api.ts` + `AdminReportsPage.tsx`) with date/payment filters, KPI cards, one-click Excel/CSV downloads, top products table, and recent customer orders table; linked from `AdminDashboardPage.tsx`.

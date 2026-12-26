@@ -121,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
             response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-            if request.url.path.startswith("/api/"):
+            if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
                 response.headers["Cache-Control"] = "no-store"
             if cfg.app_env in {"uat", "production"}:
                 response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"

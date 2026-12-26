@@ -17,7 +17,37 @@ jobs:
   ping-ready:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping backend readiness endpoint
+      - name: Wake backend and verify database readiness
+        shell: bash
         run: |
-          curl --fail --silent --show-error --max-time 60 \
-            https://hitech-solutions-api.onrender.com/api/v1/ready
+          set -euo pipefail
+
+          echo "Warming backend liveness endpoint..."
+          for attempt in 1 2 3 4 5 6; do
+            health_code=$(curl -sS -o /tmp/health.txt -w "%{http_code}" --max-time 60 \
+              https://hitech-solutions-api.onrender.com/api/v1/health || echo "000")
+            echo "Health attempt ${attempt}: HTTP ${health_code}"
+            if [[ "${health_code}" == "200" ]]; then
+              cat /tmp/health.txt
+              echo ""
+              break
+            fi
+            sleep 10
+          done
+
+          echo "Checking backend database readiness..."
+          ready_code="000"
+          for attempt in 1 2 3 4 5; do
+            ready_code=$(curl -sS -o /tmp/ready.txt -w "%{http_code}" --max-time 60 \
+              https://hitech-solutions-api.onrender.com/api/v1/ready || echo "000")
+            echo "Ready attempt ${attempt}: HTTP ${ready_code}"
+            cat /tmp/ready.txt || true
+            echo ""
+            if [[ "${ready_code}" == "200" ]]; then
+              exit 0
+            fi
+            sleep 12
+          done
+
+          echo "::error::Readiness check failed after retries (last HTTP ${ready_code})."
+          exit 1

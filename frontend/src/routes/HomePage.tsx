@@ -175,8 +175,11 @@ export function HomePage() {
                         <img
                           src={resolveImageUrl(img.url)}
                           alt={img.alt_text ?? product.name}
+                          width={400}
+                          height={400}
                           className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                           loading="lazy"
+                          decoding="async"
                         />
                       ) : null}
                     </div>

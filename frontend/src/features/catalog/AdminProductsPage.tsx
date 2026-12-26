@@ -2,12 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
   ArrowLeft,
+  CheckCircle2,
+  Copy,
+  Download,
+  ImageOff,
   ImagePlus,
   Loader2,
   Package,
   Pencil,
   Plus,
+  Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -34,18 +40,28 @@ import {
 import {
   adjustAdminInventory,
   archiveAdminProduct,
+  bulkImportAdminProducts,
   createAdminCategory,
   createAdminProduct,
   deleteAdminProductImage,
+  duplicateAdminProduct,
   fetchAdminCategories,
   fetchAdminProducts,
   formatPriceINR,
+  optimizeAdminProductImages,
   resolveImageUrl,
   rupeesToPaise,
   updateAdminProduct,
   uploadAdminProductImage,
   type AdminProduct,
+  type BulkImportResponse,
 } from './catalog-api'
+import {
+  downloadProductTemplateCsv,
+  parseProductsCsv,
+  type ParsedBulkRow,
+} from './csv-import'
+import { compressProductImage, formatBytesCompact } from './image-compress'
 
 interface ProductFormState {
   name: string
@@ -76,16 +92,38 @@ const EMPTY_FORM: ProductFormState = {
 export function AdminProductsPage() {
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const csvInputRef = useRef<HTMLInputElement | null>(null)
 
   const [newCategoryName, setNewCategoryName] = useState('')
   const [catFeedback, setCatFeedback] = useState<string | null>(null)
+
+  const [productFilter, setProductFilter] = useState<'all' | 'missing_photos'>('all')
+  const [optimizing, setOptimizing] = useState(false)
+  const [optimizeStatus, setOptimizeStatus] = useState<string | null>(null)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null)
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [imageNotice, setImageNotice] = useState<string | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
+
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkFileName, setBulkFileName] = useState<string | null>(null)
+  const [bulkHeaderError, setBulkHeaderError] = useState<string | null>(null)
+  const [bulkRows, setBulkRows] = useState<ParsedBulkRow[]>([])
+  const [bulkResult, setBulkResult] = useState<BulkImportResponse | null>(null)
+  const [bulkError, setBulkError] = useState<string | null>(null)
+
+  const [duplicateTarget, setDuplicateTarget] = useState<AdminProduct | null>(null)
+  const [dupName, setDupName] = useState('')
+  const [dupSku, setDupSku] = useState('')
+  const [dupPrice, setDupPrice] = useState('')
+  const [dupStock, setDupStock] = useState('0')
+  const [dupCopyImage, setDupCopyImage] = useState(true)
+  const [dupPublished, setDupPublished] = useState(false)
+  const [dupError, setDupError] = useState<string | null>(null)
 
   const [stockTarget, setStockTarget] = useState<AdminProduct | null>(null)
   const [stockDelta, setStockDelta] = useState('')
@@ -99,8 +137,19 @@ export function AdminProductsPage() {
 
   const productsQuery = useQuery({
     queryKey: ['admin-products'],
-    queryFn: ({ signal }) => fetchAdminProducts({ limit: 50, offset: 0 }, signal),
+    queryFn: ({ signal }) => fetchAdminProducts({ limit: 100, offset: 0 }, signal),
   })
+
+  const allProducts = productsQuery.data?.items ?? []
+  const missingPhotoProducts = allProducts.filter((p) => p.images.length === 0)
+  const largePhotoCount = allProducts.reduce(
+    (sum, p) => sum + p.images.filter((img) => img.size_bytes >= 250_000).length,
+    0
+  )
+  const visibleProducts =
+    productFilter === 'missing_photos' ? missingPhotoProducts : allProducts
+  const validBulkRows = bulkRows.filter((r) => !r.error && r.price_paise !== null)
+  const invalidBulkCount = bulkRows.length - validBulkRows.length
 
   const invalidateCatalog = async () => {
     await Promise.all([
@@ -205,11 +254,69 @@ export function AdminProductsPage() {
     onError: (err) => setStockError(err instanceof Error ? err.message : 'Adjustment failed.'),
   })
 
+  const bulkImportMut = useMutation({
+    mutationFn: async () => {
+      if (validBulkRows.length === 0) {
+        throw new Error('No valid products to import yet.')
+      }
+      return bulkImportAdminProducts(
+        validBulkRows.map((row) => ({
+          name: row.name,
+          category_name: row.category_name,
+          sku: row.sku,
+          price_paise: row.price_paise as number,
+          stock_quantity: row.stock_quantity,
+          compatibility: row.compatibility,
+          description: row.description,
+          is_published: row.is_published,
+        }))
+      )
+    },
+    onSuccess: async (result) => {
+      setBulkError(null)
+      setBulkResult(result)
+      await invalidateCatalog()
+    },
+    onError: (err) => setBulkError(err instanceof Error ? err.message : 'Bulk import failed.'),
+  })
+
+  const duplicateMut = useMutation({
+    mutationFn: async () => {
+      if (!duplicateTarget) throw new Error('No product selected.')
+      if (dupName.trim().length < 2) {
+        throw new Error('Enter a new product name (at least 2 characters).')
+      }
+      const pricePaise = rupeesToPaise(dupPrice)
+      if (pricePaise === null) {
+        throw new Error('Enter a valid price in INR (e.g., 499 or 499.50).')
+      }
+      const qty = Number(dupStock)
+      if (!Number.isInteger(qty) || qty < 0) {
+        throw new Error('Initial stock must be a whole number (0 or greater).')
+      }
+      return duplicateAdminProduct(duplicateTarget.id, {
+        name: dupName.trim(),
+        sku: dupSku.trim() || null,
+        price_paise: pricePaise,
+        stock_quantity: qty,
+        copy_image: dupCopyImage && duplicateTarget.images.length > 0,
+        is_published: dupPublished,
+      })
+    },
+    onSuccess: async () => {
+      setDupError(null)
+      setDuplicateTarget(null)
+      await invalidateCatalog()
+    },
+    onError: (err) => setDupError(err instanceof Error ? err.message : 'Could not duplicate product.'),
+  })
+
   const openCreate = () => {
     setEditingProduct(null)
     setForm(EMPTY_FORM)
     setFormError(null)
     setImageError(null)
+    setImageNotice(null)
     setDialogOpen(true)
   }
 
@@ -229,19 +336,95 @@ export function AdminProductsPage() {
     })
     setFormError(null)
     setImageError(null)
+    setImageNotice(null)
     setDialogOpen(true)
+  }
+
+  const openDuplicate = (p: AdminProduct) => {
+    setDuplicateTarget(p)
+    setDupName(`${p.name} (Copy)`)
+    setDupSku('')
+    setDupPrice((p.price_paise / 100).toFixed(2))
+    setDupStock('0')
+    setDupCopyImage(p.images.length > 0)
+    setDupPublished(false)
+    setDupError(null)
+  }
+
+  const openBulkImport = () => {
+    setBulkFileName(null)
+    setBulkHeaderError(null)
+    setBulkRows([])
+    setBulkResult(null)
+    setBulkError(null)
+    setBulkOpen(true)
+  }
+
+  const handleOptimizeAllPhotos = async () => {
+    setOptimizing(true)
+    setOptimizeStatus('Optimizing large photos…')
+    let totalOptimized = 0
+    let totalSaved = 0
+    try {
+      for (let round = 0; round < 20; round++) {
+        const res = await optimizeAdminProductImages({ batch_size: 8, min_bytes: 250_000 })
+        totalOptimized += res.optimized_count
+        totalSaved += res.saved_bytes
+        if (res.remaining_count === 0 || res.optimized_count === 0) {
+          setOptimizeStatus(
+            totalOptimized > 0
+              ? `Done! Optimized ${totalOptimized} photo(s) and saved ${formatBytesCompact(totalSaved)}.`
+              : 'All product photos are already optimized.'
+          )
+          break
+        }
+        setOptimizeStatus(
+          `Optimized ${totalOptimized} photo(s) so far (${res.remaining_count} left)…`
+        )
+      }
+      await invalidateCatalog()
+    } catch (err) {
+      setOptimizeStatus(err instanceof Error ? err.message : 'Could not optimize photos right now.')
+    } finally {
+      setOptimizing(false)
+    }
+  }
+
+  const handleCsvSelect = async (file: File | undefined) => {
+    if (!file) return
+    setBulkResult(null)
+    setBulkError(null)
+    setBulkFileName(file.name)
+    try {
+      const text = await file.text()
+      const { rows, headerError } = parseProductsCsv(text)
+      setBulkHeaderError(headerError)
+      setBulkRows(rows)
+    } catch {
+      setBulkHeaderError('Could not read this file. Save it as a CSV file and try again.')
+      setBulkRows([])
+    } finally {
+      if (csvInputRef.current) csvInputRef.current.value = ''
+    }
   }
 
   const handleImageUpload = async (file: File | undefined) => {
     if (!file || !editingProduct) return
     setImageError(null)
+    setImageNotice(null)
     setUploadingImage(true)
     try {
-      const uploaded = await uploadAdminProductImage(editingProduct.id, file, editingProduct.name)
+      const optimized = await compressProductImage(file)
+      const uploaded = await uploadAdminProductImage(editingProduct.id, optimized, editingProduct.name)
       setEditingProduct({
         ...editingProduct,
         images: [...editingProduct.images, uploaded],
       })
+      if (optimized.size < file.size) {
+        setImageNotice(
+          `Optimized from ${formatBytesCompact(file.size)} to ${formatBytesCompact(optimized.size)}.`
+        )
+      }
       await invalidateCatalog()
     } catch (err) {
       setImageError(err instanceof Error ? err.message : 'Image upload failed.')
@@ -285,10 +468,16 @@ export function AdminProductsPage() {
           </p>
         </div>
 
-        <Button onClick={openCreate}>
-          <Plus className="size-4" aria-hidden="true" />
-          Add Product
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={openBulkImport}>
+            <Upload className="size-4" aria-hidden="true" />
+            Bulk Import CSV
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add Product
+          </Button>
+        </div>
       </div>
 
       {/* Categories card */}
@@ -341,21 +530,76 @@ export function AdminProductsPage() {
 
       {/* Products table */}
       <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="text-lg">All Products</CardTitle>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+          <CardTitle className="text-lg">
+            {productFilter === 'missing_photos' ? 'Missing Photos' : 'All Products'}
+          </CardTitle>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter products">
+            {largePhotoCount > 0 || optimizing ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={optimizing}
+                onClick={() => void handleOptimizeAllPhotos()}
+              >
+                {optimizing ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="size-3.5" aria-hidden="true" />
+                )}
+                {optimizing ? 'Optimizing…' : `Optimize Large Photos (${largePhotoCount})`}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={productFilter === 'all' ? 'default' : 'outline'}
+              onClick={() => setProductFilter('all')}
+            >
+              All Products ({allProducts.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={productFilter === 'missing_photos' ? 'default' : 'outline'}
+              onClick={() => setProductFilter('missing_photos')}
+            >
+              <ImageOff className="size-3.5" aria-hidden="true" />
+              Missing Photos ({missingPhotoProducts.length})
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
+          {optimizeStatus ? (
+            <p
+              role="status"
+              className="mb-4 rounded-md border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950"
+            >
+              {optimizeStatus}
+            </p>
+          ) : null}
           {productsQuery.isLoading ? (
             <Skeleton className="h-40 w-full rounded-md" />
           ) : productsQuery.isError ? (
             <p className="text-sm text-destructive">
-              Could not load products. Confirm your account has the ADMIN role.
+              Could not load products. Confirm your account has Admin access.
             </p>
-          ) : productsQuery.data && productsQuery.data.items.length === 0 ? (
+          ) : allProducts.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
               <Package className="size-8 text-muted-foreground" aria-hidden="true" />
               <p className="mt-2 text-sm text-muted-foreground">
-                No products yet. Click <strong>Add Product</strong> to create your first item.
+                No products yet. Click <strong>Add Product</strong> or <strong>Bulk Import CSV</strong> to get started.
+              </p>
+            </div>
+          ) : visibleProducts.length === 0 ? (
+            <div className="flex flex-col items-center py-10 text-center">
+              <CheckCircle2 className="size-8 text-emerald-600" aria-hidden="true" />
+              <p className="mt-2 text-sm font-medium text-foreground">
+                Every product has a photo!
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Switch back to <strong>All Products</strong> to view your full catalog.
               </p>
             </div>
           ) : (
@@ -372,7 +616,7 @@ export function AdminProductsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {productsQuery.data?.items.map((p) => (
+                  {visibleProducts.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -421,6 +665,15 @@ export function AdminProductsPage() {
                           <Button
                             variant="outline"
                             size="sm"
+                            aria-label={`Duplicate ${p.name}`}
+                            onClick={() => openDuplicate(p)}
+                          >
+                            <Copy className="size-3.5" aria-hidden="true" />
+                            Duplicate
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => {
                               setStockTarget(p)
                               setStockDelta('')
@@ -458,7 +711,7 @@ export function AdminProductsPage() {
             <DialogTitle>{editingProduct ? 'Edit Product & Images' : 'Add Product'}</DialogTitle>
             <DialogDescription>
               {editingProduct
-                ? 'Update product details or upload/remove JPEG, PNG, or WebP images (max 5 MB).'
+                ? 'Update product details or add photos. Large phone photos are automatically resized for fast loading.'
                 : 'Save product details first, then upload photos right in this dialog.'}
             </DialogDescription>
           </DialogHeader>
@@ -630,6 +883,10 @@ export function AdminProductsPage() {
                 </p>
               ) : null}
 
+              {imageNotice ? (
+                <p className="text-xs text-emerald-700">{imageNotice}</p>
+              ) : null}
+
               {editingProduct.images.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No images uploaded yet.</p>
               ) : (
@@ -658,6 +915,289 @@ export function AdminProductsPage() {
               )}
             </div>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk CSV Import Dialog */}
+      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Bulk Import Products (CSV)</DialogTitle>
+            <DialogDescription>
+              Add many products at once from Excel or Google Sheets. Leave SKU blank to create one automatically.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-4">
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">Quick 3-step guide</p>
+                <p>1. Download the template and fill it in using Excel or Google Sheets.</p>
+                <p>2. Save as <strong>.csv</strong> (leave SKU blank if you do not have one).</p>
+                <p>3. Upload below to check for mistakes before importing.</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={downloadProductTemplateCsv}>
+                <Download className="size-4" aria-hidden="true" />
+                Download CSV Template
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="sr-only"
+                id="bulk-csv-upload"
+                onChange={(e) => void handleCsvSelect(e.target.files?.[0])}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => csvInputRef.current?.click()}
+              >
+                <Upload className="size-4" aria-hidden="true" />
+                Choose CSV File
+              </Button>
+              {bulkFileName ? (
+                <span className="text-xs text-muted-foreground">{bulkFileName}</span>
+              ) : null}
+            </div>
+
+            {bulkHeaderError ? (
+              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {bulkHeaderError}
+              </p>
+            ) : null}
+
+            {bulkError ? (
+              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {bulkError}
+              </p>
+            ) : null}
+
+            {bulkResult ? (
+              <div
+                role="status"
+                className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-sm text-emerald-950"
+              >
+                <p className="font-semibold">
+                  Import finished — Created: {bulkResult.created_count}, Duplicates skipped:{' '}
+                  {bulkResult.skipped_count}, Errors: {bulkResult.error_count}
+                </p>
+                <p className="text-xs text-emerald-900">
+                  Tip: Click <strong>Missing Photos</strong> on the Products page to add photos from your phone.
+                </p>
+                {bulkResult.results.some((r) => r.status !== 'created') ? (
+                  <ul className="max-h-32 list-disc space-y-1 overflow-y-auto pl-5 text-xs">
+                    {bulkResult.results
+                      .filter((r) => r.status !== 'created')
+                      .map((r) => (
+                        <li key={`${r.row_number}-${r.name}`}>
+                          Row {r.row_number} ({r.name}): {r.message}
+                        </li>
+                      ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+
+            {bulkRows.length > 0 ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap gap-2">
+                    <Badge>Valid: {validBulkRows.length}</Badge>
+                    {invalidBulkCount > 0 ? (
+                      <Badge variant="destructive">Needs fix: {invalidBulkCount}</Badge>
+                    ) : null}
+                  </div>
+                  <span className="text-muted-foreground">
+                    Showing {bulkRows.length} row{bulkRows.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                <div className="max-h-72 overflow-auto rounded-md border border-border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-14">Row</TableHead>
+                        <TableHead>Product Name</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>Price</TableHead>
+                        <TableHead>Stock</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {bulkRows.map((row) => (
+                        <TableRow
+                          key={row.rowNumber}
+                          className={row.error ? 'bg-destructive/5' : undefined}
+                        >
+                          <TableCell className="text-xs text-muted-foreground">
+                            {row.rowNumber}
+                          </TableCell>
+                          <TableCell className="font-medium">{row.name || '—'}</TableCell>
+                          <TableCell className="text-xs">{row.category_name ?? 'Uncategorized'}</TableCell>
+                          <TableCell className="font-mono text-xs">{row.sku || 'Auto'}</TableCell>
+                          <TableCell className="text-xs">{row.price_rupees ? `₹${row.price_rupees}` : '—'}</TableCell>
+                          <TableCell className="text-xs">{row.stock_quantity}</TableCell>
+                          <TableCell className="text-xs">
+                            {row.error ? (
+                              <span className="font-medium text-destructive">{row.error}</span>
+                            ) : (
+                              <span className="text-emerald-700">Ready</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setBulkOpen(false)}>
+                    Close
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={validBulkRows.length === 0 || bulkImportMut.isPending}
+                    onClick={() => bulkImportMut.mutate()}
+                  >
+                    {bulkImportMut.isPending ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Upload className="size-4" aria-hidden="true" />
+                    )}
+                    <span>Import Valid Products ({validBulkRows.length})</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <Button type="button" variant="outline" onClick={() => setBulkOpen(false)}>
+                  Close
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Duplicate Product Dialog */}
+      <Dialog open={Boolean(duplicateTarget)} onOpenChange={(o) => !o && setDuplicateTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Duplicate Product</DialogTitle>
+            <DialogDescription>
+              {duplicateTarget
+                ? `Create a similar copy of "${duplicateTarget.name}" in seconds.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setDupError(null)
+              duplicateMut.mutate()
+            }}
+          >
+            {dupError ? (
+              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {dupError}
+              </p>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <label htmlFor="dup-name" className="text-xs font-medium">
+                New Product Name *
+              </label>
+              <Input
+                id="dup-name"
+                required
+                value={dupName}
+                onChange={(e) => setDupName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="dup-sku" className="text-xs font-medium">
+                Optional SKU (leave blank for auto)
+              </label>
+              <Input
+                id="dup-sku"
+                placeholder="Leave blank to auto-generate"
+                value={dupSku}
+                onChange={(e) => setDupSku(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="dup-price" className="text-xs font-medium">
+                  Price (INR ₹) *
+                </label>
+                <Input
+                  id="dup-price"
+                  required
+                  value={dupPrice}
+                  onChange={(e) => setDupPrice(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="dup-stock" className="text-xs font-medium">
+                  Initial Stock
+                </label>
+                <Input
+                  id="dup-stock"
+                  type="number"
+                  min={0}
+                  value={dupStock}
+                  onChange={(e) => setDupStock(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 text-sm">
+              <label
+                className={`flex items-center gap-2 ${
+                  duplicateTarget && duplicateTarget.images.length === 0 ? 'opacity-50' : ''
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  disabled={Boolean(duplicateTarget && duplicateTarget.images.length === 0)}
+                  checked={dupCopyImage && Boolean(duplicateTarget && duplicateTarget.images.length > 0)}
+                  onChange={(e) => setDupCopyImage(e.target.checked)}
+                />
+                Copy photo from original
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={dupPublished}
+                  onChange={(e) => setDupPublished(e.target.checked)}
+                />
+                Publish right away
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setDuplicateTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={duplicateMut.isPending}>
+                {duplicateMut.isPending ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-4" aria-hidden="true" />
+                )}
+                <span>Create Copy</span>
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -697,7 +1237,7 @@ export function AdminProductsPage() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="s-reason" className="text-xs font-medium">
-                Reason (required for audit log) *
+                Reason *
               </label>
               <Input
                 id="s-reason"

@@ -15,15 +15,20 @@ from app.modules.auth.service import AuthorizedUser
 from app.modules.catalog.models import Category, Product, ProductImage
 from app.modules.catalog.schemas import (
     AdminProductResponse,
+    BulkImportRequest,
+    BulkImportResponse,
     CategoryCreateRequest,
     CategoryResponse,
     CategoryUpdateRequest,
     InventoryAdjustmentRequest,
     InventoryMovementResponse,
+    OptimizeImagesRequest,
+    OptimizeImagesResponse,
     PaginatedAdminProductsResponse,
     PaginatedPublicProductsResponse,
     ProductAvailabilityResponse,
     ProductCreateRequest,
+    ProductDuplicateRequest,
     ProductImageResponse,
     ProductSort,
     ProductUpdateRequest,
@@ -33,14 +38,17 @@ from app.modules.catalog.service import (
     add_product_image,
     adjust_inventory,
     archive_product,
+    bulk_import_products,
     compute_availability,
     create_category,
     create_product,
+    duplicate_product,
     get_image_record,
     get_product_by_id,
     get_public_product_by_slug,
     list_categories,
     list_products,
+    optimize_existing_images,
     remove_product_image,
     update_category,
     update_product,
@@ -70,7 +78,7 @@ def _to_category(cat: Category) -> CategoryResponse:
 def _to_image(img: ProductImage) -> ProductImageResponse:
     return ProductImageResponse(
         id=img.id,
-        url=f"/api/v1/catalog/images/{img.id}",
+        url=f"/api/v1/catalog/images/{img.id}?v={img.size_bytes}",
         mime_type=img.mime_type,
         size_bytes=img.size_bytes,
         alt_text=img.alt_text,
@@ -194,10 +202,15 @@ async def serve_product_image(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> Response:
     img = await get_image_record(session, image_id)
+    etag = f'"{img.id}-{img.size_bytes}"'
     headers = {
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "ETag": etag,
         "X-Content-Type-Options": "nosniff",
     }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+
     if img.storage_path.startswith(SUPABASE_PATH_PREFIX):
         settings: Settings = request.app.state.settings
         data = await load_product_image_bytes(settings, img.storage_path)
@@ -302,6 +315,84 @@ async def admin_create_product(
 ) -> AdminProductResponse:
     product = await create_product(session, payload=payload, actor_id=admin.user_id, request_id=request_id_ctx.get())
     return _to_admin_product(product)
+
+
+@admin_catalog_router.post(
+    "/products/bulk-import",
+    response_model=BulkImportResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Bulk import up to 250 validated products (admin)",
+)
+async def admin_bulk_import_products(
+    payload: BulkImportRequest,
+    admin: Annotated[AuthorizedUser, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> BulkImportResponse:
+    created, skipped, errors, results = await bulk_import_products(
+        session,
+        items=payload.items,
+        actor_id=admin.user_id,
+        request_id=request_id_ctx.get(),
+    )
+    return BulkImportResponse(
+        created_count=created,
+        skipped_count=skipped,
+        error_count=errors,
+        results=results,
+    )
+
+
+@admin_catalog_router.post(
+    "/products/optimize-images",
+    response_model=OptimizeImagesResponse,
+    summary="Compress a batch of oversized product images to compact WebP (admin)",
+)
+async def admin_optimize_product_images(
+    payload: OptimizeImagesRequest,
+    request: Request,
+    admin: Annotated[AuthorizedUser, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> OptimizeImagesResponse:
+    settings: Settings = request.app.state.settings
+    optimized, skipped, remaining, saved = await optimize_existing_images(
+        session,
+        settings=settings,
+        batch_size=payload.batch_size,
+        min_bytes=payload.min_bytes,
+        actor_id=admin.user_id,
+        request_id=request_id_ctx.get(),
+    )
+    return OptimizeImagesResponse(
+        optimized_count=optimized,
+        skipped_count=skipped,
+        remaining_count=remaining,
+        saved_bytes=saved,
+    )
+
+
+@admin_catalog_router.post(
+    "/products/{product_id}/duplicate",
+    response_model=AdminProductResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Duplicate an existing product with optional photo copy (admin)",
+)
+async def admin_duplicate_product(
+    product_id: UUID,
+    payload: ProductDuplicateRequest,
+    request: Request,
+    admin: Annotated[AuthorizedUser, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AdminProductResponse:
+    settings: Settings = request.app.state.settings
+    clone = await duplicate_product(
+        session,
+        settings=settings,
+        source_id=product_id,
+        payload=payload,
+        actor_id=admin.user_id,
+        request_id=request_id_ctx.get(),
+    )
+    return _to_admin_product(clone)
 
 
 @admin_catalog_router.patch(

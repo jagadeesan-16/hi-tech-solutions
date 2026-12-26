@@ -1,12 +1,15 @@
 """Unit and security tests for Phase 4 catalog, availability, uploads, and RBAC."""
 
+import io
 from collections.abc import AsyncIterator
-from unittest.mock import AsyncMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import httpx
 import pytest
 import respx
+from PIL import Image
 from pydantic import SecretStr
 
 from app.core.config import Settings
@@ -20,9 +23,11 @@ from app.modules.catalog.service import compute_availability, slugify
 from app.modules.catalog.uploads import (
     MAX_IMAGE_BYTES,
     SUPABASE_PATH_PREFIX,
+    clear_image_cache,
     delete_product_image,
     detect_allowed_image_type,
     load_product_image_bytes,
+    optimize_image_bytes,
     resolve_image_file,
     save_product_image,
 )
@@ -111,12 +116,15 @@ async def test_supabase_storage_upload_load_delete_and_traversal_block() -> None
     assert post_route.calls[0].request.headers["apikey"] == "sb_secret_test_only_value"
     assert "authorization" not in {k.lower() for k in post_route.calls[0].request.headers.keys()}
 
+    clear_image_cache()
     get_route = respx.get(url__startswith="https://example.supabase.co/storage/v1/object/product-images/").mock(
         return_value=httpx.Response(200, content=payload)
     )
     loaded = await load_product_image_bytes(cfg, storage_path)
+    loaded_cached = await load_product_image_bytes(cfg, storage_path)
     assert loaded == payload
-    assert get_route.called
+    assert loaded_cached == payload
+    assert get_route.call_count == 1  # Second read served from bounded LRU cache
 
     del_route = respx.delete(url__startswith="https://example.supabase.co/storage/v1/object/product-images/").mock(
         return_value=httpx.Response(200, json={"message": "ok"})
@@ -126,6 +134,64 @@ async def test_supabase_storage_upload_load_delete_and_traversal_block() -> None
 
     with pytest.raises(AppError):
         await load_product_image_bytes(cfg, "supabase://../secret")
+
+
+def test_optimize_image_bytes_resizes_large_image_to_compact_webp() -> None:
+    # Build a noisy 2000x1500 image large enough (>180 KB) to trigger WebP resizing.
+    img = Image.effect_noise((2000, 1500), 80).convert("RGB")
+    raw_buf = io.BytesIO()
+    img.save(raw_buf, format="JPEG", quality=95)
+    raw = raw_buf.getvalue()
+    assert len(raw) > 180_000
+
+    optimized, mime_type, ext = optimize_image_bytes(raw, mime_type="image/jpeg", ext="jpg")
+    assert mime_type == "image/webp"
+    assert ext == "webp"
+    assert len(optimized) < len(raw)
+    with Image.open(io.BytesIO(optimized)) as out_img:
+        assert max(out_img.width, out_img.height) <= 1200
+
+
+async def test_serve_product_image_preserves_immutable_cache_control_and_etag() -> None:
+    clear_image_cache()
+    cfg = Settings(
+        app_env="development",
+        storage_backend="supabase",
+        storage_bucket_products="product-images",
+        supabase_url="https://example.supabase.co",
+        supabase_secret_key=SecretStr("sb_secret_test_only_value"),
+    )
+    app = create_app(cfg)
+    img_id = uuid4()
+    fake_bytes = b"\x89PNG\r\n\x1a\nfakeimg"
+    fake_record = SimpleNamespace(
+        id=img_id,
+        storage_path=f"{SUPABASE_PATH_PREFIX}prod/test.png",
+        mime_type="image/png",
+        size_bytes=len(fake_bytes),
+    )
+
+    async def _override_db() -> AsyncIterator[AsyncMock]:
+        yield AsyncMock()
+
+    app.dependency_overrides[get_db_session] = _override_db
+    with (
+        patch("app.modules.catalog.router.get_image_record", return_value=fake_record),
+        patch("app.modules.catalog.router.load_product_image_bytes", return_value=fake_bytes),
+    ):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            res = await client.get(f"/api/v1/catalog/images/{img_id}?v={len(fake_bytes)}")
+            assert res.status_code == 200
+            assert "immutable" in res.headers.get("cache-control", "")
+            assert res.headers.get("cache-control") != "no-store"
+            etag = res.headers["etag"]
+
+            not_mod = await client.get(
+                f"/api/v1/catalog/images/{img_id}?v={len(fake_bytes)}",
+                headers={"If-None-Match": etag},
+            )
+            assert not_mod.status_code == 304
 
 
 async def test_staff_cannot_create_products_or_adjust_stock() -> None:
@@ -166,5 +232,11 @@ async def test_staff_cannot_create_products_or_adjust_stock() -> None:
             await client.post(
                 "/api/v1/admin/categories",
                 json={"name": "Chargers"},
+            )
+        ).status_code == 403
+        assert (
+            await client.post(
+                "/api/v1/admin/products/optimize-images",
+                json={"batch_size": 8, "min_bytes": 250000},
             )
         ).status_code == 403

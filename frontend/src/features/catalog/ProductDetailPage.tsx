@@ -150,6 +150,10 @@ export function ProductDetailPage() {
               <img
                 src={resolveImageUrl(activeImage.url)}
                 alt={activeImage.alt_text ?? product.name}
+                width={640}
+                height={640}
+                fetchPriority="high"
+                decoding="async"
                 className="size-full object-cover"
               />
             ) : (
@@ -172,6 +176,10 @@ export function ProductDetailPage() {
                   <img
                     src={resolveImageUrl(img.url)}
                     alt={img.alt_text ?? product.name}
+                    width={64}
+                    height={64}
+                    loading="lazy"
+                    decoding="async"
                     className="size-full object-cover"
                   />
                 </button>

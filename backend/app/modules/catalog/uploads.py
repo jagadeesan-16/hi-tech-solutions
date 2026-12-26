@@ -5,12 +5,16 @@ restricts uploads to JPEG/PNG/WebP up to 5 MB, blocks SVG/HTML/executables,
 and uses generated UUID filenames to prevent path traversal.
 """
 
+import io
 import logging
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import httpx
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
@@ -18,7 +22,19 @@ from app.core.errors import AppError, ErrorCode
 logger = logging.getLogger(__name__)
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+OPTIMIZE_MAX_DIMENSION = 1200
+OPTIMIZE_SKIP_UNDER_BYTES = 180 * 1024
+OPTIMIZE_WEBP_QUALITY = 78
+IMAGE_CACHE_MAX_BYTES = 24 * 1024 * 1024  # 24 MB cap (safe on Render 512 MB Free tier)
+IMAGE_CACHE_MAX_ITEM_BYTES = 1 * 1024 * 1024  # Cache optimized images <= 1 MB
 SUPABASE_PATH_PREFIX = "supabase://"
+
+# Guard against decompression-bomb attacks.
+Image.MAX_IMAGE_PIXELS = 25_000_000
+
+_image_cache_lock = threading.Lock()
+_image_cache: OrderedDict[str, bytes] = OrderedDict()
+_image_cache_bytes = 0
 
 # Root media directory inside backend/ (gitignored; local development only).
 MEDIA_ROOT = Path(__file__).resolve().parents[3] / "media" / "products"
@@ -49,6 +65,74 @@ def detect_allowed_image_type(data: bytes) -> tuple[str, str]:
         "Only JPEG, PNG, and WebP images are allowed.",
         status_code=422,
     )
+
+
+def optimize_image_bytes(
+    data: bytes,
+    *,
+    mime_type: str,
+    ext: str,
+    max_dimension: int = OPTIMIZE_MAX_DIMENSION,
+    quality: int = OPTIMIZE_WEBP_QUALITY,
+) -> tuple[bytes, str, str]:
+    """Resize and convert large uploaded images to compact WebP (returns original if already small)."""
+    if len(data) <= OPTIMIZE_SKIP_UNDER_BYTES:
+        return data, mime_type, ext
+
+    try:
+        with Image.open(io.BytesIO(data)) as raw_img:
+            transposed = ImageOps.exif_transpose(raw_img)
+            img = transposed.convert("RGBA" if transposed.mode in {"RGBA", "LA", "P"} else "RGB")
+            if max(img.width, img.height) > max_dimension:
+                img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+
+            buf = io.BytesIO()
+            img.save(buf, format="WEBP", quality=quality, method=4)
+            optimized = buf.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return data, mime_type, ext
+
+    if len(optimized) >= len(data):
+        return data, mime_type, ext
+    return optimized, "image/webp", "webp"
+
+
+def _cache_get(storage_path: str) -> bytes | None:
+    with _image_cache_lock:
+        payload = _image_cache.get(storage_path)
+        if payload is not None:
+            _image_cache.move_to_end(storage_path)
+        return payload
+
+
+def _cache_put(storage_path: str, data: bytes) -> None:
+    global _image_cache_bytes
+    if len(data) > IMAGE_CACHE_MAX_ITEM_BYTES:
+        return
+    with _image_cache_lock:
+        if storage_path in _image_cache:
+            _image_cache_bytes -= len(_image_cache.pop(storage_path))
+        while _image_cache and _image_cache_bytes + len(data) > IMAGE_CACHE_MAX_BYTES:
+            _, evicted = _image_cache.popitem(last=False)
+            _image_cache_bytes -= len(evicted)
+        _image_cache[storage_path] = data
+        _image_cache_bytes += len(data)
+
+
+def _cache_remove(storage_path: str) -> None:
+    global _image_cache_bytes
+    with _image_cache_lock:
+        removed = _image_cache.pop(storage_path, None)
+        if removed is not None:
+            _image_cache_bytes -= len(removed)
+
+
+def clear_image_cache() -> None:
+    """Clear in-memory product image cache (used by tests)."""
+    global _image_cache_bytes
+    with _image_cache_lock:
+        _image_cache.clear()
+        _image_cache_bytes = 0
 
 
 def _is_safe_object_path(object_path: str) -> bool:
@@ -171,6 +255,9 @@ async def load_product_image_bytes(settings: Settings, storage_path: str) -> byt
         return None
     object_path = storage_path.removeprefix(SUPABASE_PATH_PREFIX)
     url = _supabase_object_url(settings, object_path)
+    cached = _cache_get(storage_path)
+    if cached is not None:
+        return cached
     headers = _supabase_storage_headers(settings)
     try:
         async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
@@ -191,11 +278,13 @@ async def load_product_image_bytes(settings: Settings, storage_path: str) -> byt
             },
         )
         raise AppError(ErrorCode.SERVICE_UNAVAILABLE, "Could not retrieve product image.", status_code=503)
+    _cache_put(storage_path, resp.content)
     return resp.content
 
 
 async def delete_product_image(settings: Settings, storage_path: str) -> None:
     """Best-effort deletion from whichever backend holds the object."""
+    _cache_remove(storage_path)
     if not storage_path.startswith(SUPABASE_PATH_PREFIX):
         delete_image_file(storage_path)
         return

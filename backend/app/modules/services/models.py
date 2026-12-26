@@ -27,7 +27,8 @@ class RepairRequest(Base):
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     ticket_no: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
-    device_type: Mapped[str] = mapped_column(String(30), nullable=False)  # MOBILE | LAPTOP | DESKTOP_PC | PC_BUILD
+    # Valid values: MOBILE | LAPTOP | DESKTOP_PC | PC_BUILD | EXCHANGE
+    device_type: Mapped[str] = mapped_column(String(30), nullable=False)
     brand: Mapped[str] = mapped_column(String(80), nullable=False)
     model: Mapped[str] = mapped_column(String(120), nullable=False)
     issue_description: Mapped[str] = mapped_column(Text, nullable=False)

@@ -1,6 +1,6 @@
 import { apiRequest } from '@/lib/api-client'
 
-export type DeviceType = 'MOBILE' | 'LAPTOP' | 'DESKTOP_PC' | 'PC_BUILD'
+export type DeviceType = 'MOBILE' | 'LAPTOP' | 'DESKTOP_PC' | 'PC_BUILD' | 'EXCHANGE'
 export type PropertyType = 'HOME' | 'SHOP' | 'OFFICE' | 'WAREHOUSE' | 'OTHER'
 
 export interface RepairHistoryItem {

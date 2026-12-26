@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  BadgeCheck,
   Camera,
   Cpu,
   Headphones,
   Laptop,
   Pause,
   Play,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Wrench,
@@ -51,6 +53,18 @@ const OFFERINGS = [
     description: 'Site inquiry, review, installation scheduling, and formal quotation requests.',
     icon: Camera,
     to: '/services/cctv-installation',
+  },
+  {
+    title: 'Exchange Your Old Phone',
+    description: 'Buy back your old electronic device — mobiles, laptops & desktops.',
+    icon: RefreshCw,
+    to: '/services/device-exchange',
+  },
+  {
+    title: 'Refurbished / Seconds Devices',
+    description: 'Pre-owned phones, laptops & desktops. Contact or visit us for current stock.',
+    icon: BadgeCheck,
+    to: '/services/refurbished',
   },
 ]
 

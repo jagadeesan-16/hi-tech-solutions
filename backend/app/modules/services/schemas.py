@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-DeviceType = Literal["MOBILE", "LAPTOP", "DESKTOP_PC", "PC_BUILD"]
+DeviceType = Literal["MOBILE", "LAPTOP", "DESKTOP_PC", "PC_BUILD", "EXCHANGE"]
 PropertyType = Literal["HOME", "SHOP", "OFFICE", "WAREHOUSE", "OTHER"]
 
 RepairStatus = Literal[

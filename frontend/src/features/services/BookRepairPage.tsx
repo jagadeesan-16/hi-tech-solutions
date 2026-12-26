@@ -12,6 +12,7 @@ const VALID_DEVICE_TYPES: ReadonlySet<DeviceType> = new Set([
   'LAPTOP',
   'DESKTOP_PC',
   'PC_BUILD',
+  'EXCHANGE',
 ])
 
 export function BookRepairPage() {
@@ -117,16 +118,23 @@ export function BookRepairPage() {
   }
 
   const isPcBuild = deviceType === 'PC_BUILD'
+  const isExchange = deviceType === 'EXCHANGE'
 
   return (
     <section className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-bold tracking-tight text-foreground">
-        {isPcBuild ? 'Book PC Building Service' : 'Book a Repair'}
+        {isPcBuild
+          ? 'Book PC Building Service'
+          : isExchange
+            ? 'Exchange / Buy Back Your Old Device'
+            : 'Book a Repair'}
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {isPcBuild
           ? 'Share your custom desktop PC requirements or upgrade needs. Review and confirm your details before submitting — final quote and build timeline are confirmed after review.'
-          : 'No login required. Review and confirm your details before submitting. No repair price or turnaround is promised before inspection.'}
+          : isExchange
+            ? 'Sell or exchange your old mobile, laptop, or desktop PC. Review and confirm your details — final exchange or buyback value is confirmed only after physical inspection.'
+            : 'No login required. Review and confirm your details before submitting. No repair price or turnaround is promised before inspection.'}
       </p>
 
       <Card className="mt-6">
@@ -157,6 +165,7 @@ export function BookRepairPage() {
                     <option value="LAPTOP">Laptop</option>
                     <option value="DESKTOP_PC">Desktop PC Repair</option>
                     <option value="PC_BUILD">PC Building Service</option>
+                    <option value="EXCHANGE">Exchange / Buy Back (Mobile, Laptop, Desktop)</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
@@ -175,7 +184,11 @@ export function BookRepairPage() {
 
               <div className="space-y-1.5">
                 <label htmlFor="r-model" className="text-xs font-medium">
-                  {isPcBuild ? 'Build Purpose / Type *' : 'Model *'}
+                  {isPcBuild
+                    ? 'Build Purpose / Type *'
+                    : isExchange
+                      ? 'Device Type, Model & Storage *'
+                      : 'Model *'}
                 </label>
                 <Input
                   id="r-model"
@@ -183,7 +196,9 @@ export function BookRepairPage() {
                   placeholder={
                     isPcBuild
                       ? 'e.g., Office PC, Gaming PC, Editing Workstation'
-                      : 'e.g., Galaxy A55 / Pavilion 15'
+                      : isExchange
+                        ? 'e.g., Mobile iPhone 13 128GB / Laptop Dell i5'
+                        : 'e.g., Galaxy A55 / Pavilion 15'
                   }
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
@@ -192,7 +207,11 @@ export function BookRepairPage() {
 
               <div className="space-y-1.5">
                 <label htmlFor="r-issue" className="text-xs font-medium">
-                  {isPcBuild ? 'Requirements / Specs Needed *' : 'Issue Description *'}
+                  {isPcBuild
+                    ? 'Requirements / Specs Needed *'
+                    : isExchange
+                      ? 'Condition & Accessories Included *'
+                      : 'Issue Description *'}
                 </label>
                 <textarea
                   id="r-issue"
@@ -202,7 +221,9 @@ export function BookRepairPage() {
                   placeholder={
                     isPcBuild
                       ? 'Share budget range, preferred parts, software needs, or upgrade details (at least 10 characters)'
-                      : 'Describe the problem clearly (at least 10 characters)'
+                      : isExchange
+                        ? 'Mention working condition, battery/screen health, age, box/charger, or if exchanging for another device (at least 10 characters)'
+                        : 'Describe the problem clearly (at least 10 characters)'
                   }
                   value={issue}
                   onChange={(e) => setIssue(e.target.value)}

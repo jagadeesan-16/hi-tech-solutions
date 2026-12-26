@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { Camera, Cpu, Laptop, Smartphone } from 'lucide-react'
+import { BadgeCheck, Camera, Cpu, Laptop, RefreshCw, Smartphone } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const SERVICE_DETAILS = [
@@ -31,6 +31,20 @@ const SERVICE_DETAILS = [
     description:
       'Inquiry, site review, installation planning, and formal quotation workflow. A quotation becomes an order only after customer acceptance.',
   },
+  {
+    slug: 'device-exchange',
+    title: 'Exchange Your Old Phone',
+    icon: RefreshCw,
+    description:
+      'Buy back your old electronic device — mobiles, laptops & desktops. Final exchange or buyback value is confirmed only after physical inspection.',
+  },
+  {
+    slug: 'refurbished',
+    title: 'Refurbished / Seconds Devices',
+    icon: BadgeCheck,
+    description:
+      'Quality-checked pre-owned phones, laptops & desktops. Browse available items in our catalog or contact us to check current stock and pricing.',
+  },
 ]
 
 export function ServicesPage() {
@@ -52,7 +66,7 @@ export function ServicesPage() {
         </p>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((service) => {
           const Icon = service.icon
           const targetUrl =
@@ -60,13 +74,21 @@ export function ServicesPage() {
               ? '/request-quotation'
               : service.slug === 'pc-building'
                 ? '/book-service?type=PC_BUILD'
-                : '/book-service'
+                : service.slug === 'device-exchange'
+                  ? '/book-service?type=EXCHANGE'
+                  : service.slug === 'refurbished'
+                    ? '/shop'
+                    : '/book-service'
           const ctaLabel =
             service.slug === 'cctv-installation'
               ? 'Request Quotation'
               : service.slug === 'pc-building'
                 ? 'Book PC Service'
-                : 'Book Inspection'
+                : service.slug === 'device-exchange'
+                  ? 'Request Exchange Quote'
+                  : service.slug === 'refurbished'
+                    ? 'Browse Catalog'
+                    : 'Book Inspection'
           return (
             <Card key={service.slug} className="card-lift scroll-reveal group flex flex-col hover:border-primary/50">
               <CardHeader>
@@ -77,12 +99,22 @@ export function ServicesPage() {
               </CardHeader>
               <CardContent className="flex flex-1 flex-col justify-between gap-4">
                 <p className="text-sm text-muted-foreground">{service.description}</p>
-                <Link
-                  to={targetUrl}
-                  className="inline-flex h-9 w-fit items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                >
-                  {ctaLabel}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={targetUrl}
+                    className="inline-flex h-9 w-fit items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    {ctaLabel}
+                  </Link>
+                  {service.slug === 'refurbished' ? (
+                    <Link
+                      to="/contact"
+                      className="inline-flex h-9 w-fit items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted"
+                    >
+                      Check Stock
+                    </Link>
+                  ) : null}
+                </div>
               </CardContent>
             </Card>
           )

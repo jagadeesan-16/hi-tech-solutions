@@ -362,15 +362,15 @@ export function AdminProductsPage() {
 
   const handleOptimizeAllPhotos = async () => {
     setOptimizing(true)
-    setOptimizeStatus('Optimizing large photos…')
+    setOptimizeStatus('Optimizing large photos one at a time for stability…')
     let totalOptimized = 0
     let totalSaved = 0
     try {
-      for (let round = 0; round < 20; round++) {
-        const res = await optimizeAdminProductImages({ batch_size: 8, min_bytes: 250_000 })
+      for (let round = 0; round < 120; round++) {
+        const res = await optimizeAdminProductImages({ batch_size: 1, min_bytes: 250_000 })
         totalOptimized += res.optimized_count
         totalSaved += res.saved_bytes
-        if (res.remaining_count === 0 || res.optimized_count === 0) {
+        if (res.remaining_count === 0) {
           setOptimizeStatus(
             totalOptimized > 0
               ? `Done! Optimized ${totalOptimized} photo(s) and saved ${formatBytesCompact(totalSaved)}.`
@@ -378,13 +378,19 @@ export function AdminProductsPage() {
           )
           break
         }
+        if (res.optimized_count === 0 && res.skipped_count === 0) {
+          break
+        }
         setOptimizeStatus(
-          `Optimized ${totalOptimized} photo(s) so far (${res.remaining_count} left)…`
+          `Optimized ${totalOptimized} photo(s) (saved ${formatBytesCompact(totalSaved)}, ${res.remaining_count} left)…`
         )
       }
       await invalidateCatalog()
     } catch (err) {
-      setOptimizeStatus(err instanceof Error ? err.message : 'Could not optimize photos right now.')
+      setOptimizeStatus(
+        `${err instanceof Error ? err.message : 'Optimization paused.'} (${totalOptimized} saved so far — click again to continue.)`
+      )
+      await invalidateCatalog()
     } finally {
       setOptimizing(false)
     }
@@ -630,6 +636,10 @@ export function AdminProductsPage() {
                             <img
                               src={resolveImageUrl(p.images[0].url)}
                               alt={p.images[0].alt_text ?? p.name}
+                              width={40}
+                              height={40}
+                              loading="lazy"
+                              decoding="async"
                               className="size-10 rounded-md border border-border object-cover"
                             />
                           ) : (

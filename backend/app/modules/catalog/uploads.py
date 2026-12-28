@@ -5,6 +5,7 @@ restricts uploads to JPEG/PNG/WebP up to 5 MB, blocks SVG/HTML/executables,
 and uses generated UUID filenames to prevent path traversal.
 """
 
+import gc
 import io
 import logging
 import threading
@@ -25,8 +26,8 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 OPTIMIZE_MAX_DIMENSION = 1200
 OPTIMIZE_SKIP_UNDER_BYTES = 180 * 1024
 OPTIMIZE_WEBP_QUALITY = 78
-IMAGE_CACHE_MAX_BYTES = 24 * 1024 * 1024  # 24 MB cap (safe on Render 512 MB Free tier)
-IMAGE_CACHE_MAX_ITEM_BYTES = 1 * 1024 * 1024  # Cache optimized images <= 1 MB
+IMAGE_CACHE_MAX_BYTES = 12 * 1024 * 1024  # 12 MB cap (safe on Render 512 MB Free tier)
+IMAGE_CACHE_MAX_ITEM_BYTES = 512 * 1024  # Only cache compact optimized images <= 512 KB
 SUPABASE_PATH_PREFIX = "supabase://"
 
 # Guard against decompression-bomb attacks.
@@ -83,14 +84,20 @@ def optimize_image_bytes(
         with Image.open(io.BytesIO(data)) as raw_img:
             transposed = ImageOps.exif_transpose(raw_img)
             img = transposed.convert("RGBA" if transposed.mode in {"RGBA", "LA", "P"} else "RGB")
+            if transposed is not raw_img:
+                transposed.close()
             if max(img.width, img.height) > max_dimension:
                 img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
 
             buf = io.BytesIO()
             img.save(buf, format="WEBP", quality=quality, method=4)
             optimized = buf.getvalue()
+            img.close()
+            buf.close()
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return data, mime_type, ext
+    finally:
+        gc.collect()
 
     if len(optimized) >= len(data):
         return data, mime_type, ext
@@ -249,15 +256,21 @@ async def save_product_image(
     return f"{SUPABASE_PATH_PREFIX}{object_path}"
 
 
-async def load_product_image_bytes(settings: Settings, storage_path: str) -> bytes | None:
+async def load_product_image_bytes(
+    settings: Settings,
+    storage_path: str,
+    *,
+    use_cache: bool = True,
+) -> bytes | None:
     """Fetch image bytes from Supabase Storage for paths with the supabase:// prefix."""
     if not storage_path.startswith(SUPABASE_PATH_PREFIX):
         return None
     object_path = storage_path.removeprefix(SUPABASE_PATH_PREFIX)
     url = _supabase_object_url(settings, object_path)
-    cached = _cache_get(storage_path)
-    if cached is not None:
-        return cached
+    if use_cache:
+        cached = _cache_get(storage_path)
+        if cached is not None:
+            return cached
     headers = _supabase_storage_headers(settings)
     try:
         async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
@@ -278,7 +291,8 @@ async def load_product_image_bytes(settings: Settings, storage_path: str) -> byt
             },
         )
         raise AppError(ErrorCode.SERVICE_UNAVAILABLE, "Could not retrieve product image.", status_code=503)
-    _cache_put(storage_path, resp.content)
+    if use_cache:
+        _cache_put(storage_path, resp.content)
     return resp.content
 
 

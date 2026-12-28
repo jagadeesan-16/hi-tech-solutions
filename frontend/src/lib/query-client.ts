@@ -7,6 +7,7 @@ export function createQueryClient() {
       queries: {
         staleTime: 30_000,
         refetchOnWindowFocus: false,
+        retryDelay: (attemptIndex) => Math.min(2000 * 2 ** attemptIndex, 8000),
         retry: (failureCount, error) => {
           if (error instanceof ApiError) {
             if (
@@ -18,7 +19,7 @@ export function createQueryClient() {
               return false
             }
           }
-          return failureCount < 1
+          return failureCount < 2
         },
       },
       mutations: {

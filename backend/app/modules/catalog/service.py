@@ -745,7 +745,7 @@ async def optimize_existing_images(
     for img in images:
         processed_ids.append(img.id)
         if img.storage_path.startswith(SUPABASE_PATH_PREFIX):
-            raw_bytes = await load_product_image_bytes(settings, img.storage_path)
+            raw_bytes = await load_product_image_bytes(settings, img.storage_path, use_cache=False)
         else:
             local_file = resolve_image_file(img.storage_path)
             raw_bytes = local_file.read_bytes() if local_file is not None else None
@@ -756,16 +756,21 @@ async def optimize_existing_images(
 
         ext = "webp" if img.mime_type == "image/webp" else ("png" if img.mime_type == "image/png" else "jpg")
         new_data, new_mime, new_ext = optimize_image_bytes(raw_bytes, mime_type=img.mime_type, ext=ext)
-        if len(new_data) >= len(raw_bytes):
+        old_size = len(raw_bytes)
+        new_size = len(new_data)
+        del raw_bytes
+        if new_size >= old_size:
+            del new_data
             skipped_count += 1
             continue
 
         old_path = img.storage_path
         new_path = await save_product_image(settings, img.product_id, new_data, mime_type=new_mime, ext=new_ext)
-        delta = len(raw_bytes) - len(new_data)
+        del new_data
+        delta = old_size - new_size
         img.storage_path = new_path
         img.mime_type = new_mime
-        img.size_bytes = len(new_data)
+        img.size_bytes = new_size
         await session.commit()
         await delete_product_image(settings, old_path)
 

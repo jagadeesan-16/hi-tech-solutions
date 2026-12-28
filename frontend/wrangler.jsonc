@@ -1,9 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hi-tech-it-solutions",
+  "main": "./worker.js",
   "compatibility_date": "2026-12-22",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "triggers": {
+    "crons": ["*/10 * * * *"]
   }
 }

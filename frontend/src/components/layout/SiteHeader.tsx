@@ -26,7 +26,7 @@ export function SiteHeader() {
   const { user, signOut } = useAuth()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background shadow-[0_1px_12px_-6px_oklch(0.2_0.02_160/12%)] lg:bg-background/92 lg:backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/"

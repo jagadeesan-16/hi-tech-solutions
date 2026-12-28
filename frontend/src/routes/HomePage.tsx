@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SmoothImage } from '@/components/ui/smooth-image'
 import {
   fetchPublicProducts,
   formatPriceINR,
@@ -120,6 +121,24 @@ export function HomePage() {
                 Book Service
               </Link>
             </div>
+
+            <div
+              className="hero-stagger mt-6 flex flex-wrap gap-2 text-xs text-muted-foreground"
+              style={{ '--stagger': 4 } as React.CSSProperties}
+            >
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 py-1">
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                Open 16 hours daily
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 py-1">
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                Inspection-first quotes
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 py-1">
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                GPay Verified Orders
+              </span>
+            </div>
           </div>
 
           <div
@@ -190,10 +209,10 @@ export function HomePage() {
               const badge = getAvailabilityMeta(product.availability)
               return (
                 <Link key={product.id} to={`/shop/${product.slug}`} className="group">
-                  <Card className="card-lift scroll-reveal flex h-full flex-col overflow-hidden group-hover:border-primary/50">
+                  <Card className="card-lift scroll-reveal flex h-full flex-col overflow-hidden rounded-2xl border-border/80 group-hover:border-primary/50">
                     <div className="aspect-square overflow-hidden bg-muted">
                       {img ? (
-                        <img
+                        <SmoothImage
                           src={resolveImageUrl(img.url)}
                           alt={img.alt_text ?? product.name}
                           width={400}
@@ -239,7 +258,7 @@ export function HomePage() {
             const Icon = item.icon
             return (
               <Link key={item.title} to={item.to} className="group focus-visible:outline-none">
-                <Card className="card-lift scroll-reveal h-full group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+                <Card className="card-lift scroll-reveal h-full rounded-2xl border-border/80 group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
                   <CardHeader>
                     <div className="mb-2 inline-flex size-9 items-center justify-center rounded-md bg-accent text-accent-foreground transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
                       <Icon className="size-5" aria-hidden="true" />

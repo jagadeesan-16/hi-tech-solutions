@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SmoothImage } from '@/components/ui/smooth-image'
 import {
   fetchPublicCategories,
   fetchPublicProducts,
@@ -178,16 +179,16 @@ export function ShopPage() {
                   to={`/shop/${product.slug}`}
                   className="group focus-visible:outline-none"
                 >
-                  <Card className="card-lift scroll-reveal flex h-full flex-col overflow-hidden group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+                  <Card className="card-lift scroll-reveal flex h-full flex-col overflow-hidden rounded-2xl border-border/80 group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
                     <div className="aspect-square w-full overflow-hidden bg-muted">
                       {primaryImage ? (
-                        <img
+                        <SmoothImage
                           src={resolveImageUrl(primaryImage.url)}
                           alt={primaryImage.alt_text ?? product.name}
                           width={400}
                           height={400}
                           className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                          loading={isAboveFold ? undefined : 'lazy'}
+                          loading={isAboveFold ? 'eager' : 'lazy'}
                           fetchPriority={index === 0 ? 'high' : undefined}
                           decoding="async"
                         />

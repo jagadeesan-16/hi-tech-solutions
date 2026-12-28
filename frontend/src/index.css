@@ -123,6 +123,9 @@
     }
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     }
   html {
     @apply font-sans;
@@ -197,15 +200,42 @@
   box-shadow: 0 10px 24px -10px oklch(0.42 0.125 158 / 55%);
 }
 
+/* Soft shimmer skeleton for slow-loading product photos (compositor-only) */
+.image-shimmer {
+  background-color: oklch(0.945 0.006 160);
+  overflow: hidden;
+}
+
+.image-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.99 0.004 158 / 65%) 50%,
+    transparent 100%
+  );
+  will-change: transform;
+  animation: image-shimmer-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes image-shimmer-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .card-lift {
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s ease,
-    border-color 0.25s ease;
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s ease,
+    border-color 0.22s ease;
 }
 
 .card-lift:hover {
-  box-shadow: 0 14px 30px -16px oklch(0.22 0.04 158 / 28%);
+  box-shadow: 0 16px 34px -18px oklch(0.22 0.04 158 / 30%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -297,49 +327,52 @@
     animation: orbit-spin 20s linear infinite;
   }
 
-  /* Native scroll progress indicator (progressive enhancement, zero JS) */
-  @supports (animation-timeline: scroll()) {
-    @keyframes scroll-progress-grow {
-      from {
-        transform: scaleX(0);
+  /* Subtle scroll progress bar on desktop (kept minimal for smooth mobile scrolling) */
+  @media (min-width: 768px) {
+    @supports (animation-timeline: scroll()) {
+      @keyframes scroll-progress-grow {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
       }
-      to {
-        transform: scaleX(1);
-      }
-    }
 
-    .scroll-progress-bar {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 60;
-      height: 2.5px;
-      background: linear-gradient(90deg, oklch(0.42 0.125 158), oklch(0.68 0.16 155));
-      transform-origin: 0 50%;
-      pointer-events: none;
-      animation: scroll-progress-grow auto linear;
-      animation-timeline: scroll();
+      .scroll-progress-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 60;
+        height: 2.5px;
+        background: linear-gradient(90deg, oklch(0.42 0.125 158), oklch(0.68 0.16 155));
+        transform-origin: 0 50%;
+        pointer-events: none;
+        animation: scroll-progress-grow auto linear;
+        animation-timeline: scroll();
+      }
     }
   }
 
-  /* Native scroll-linked reveal for cards (requires animation-range support) */
+  /* Smooth scroll-linked card reveal using individual `translate` so it never
+     fights `.card-lift:hover`'s `transform` transition (eliminates scroll glitches). */
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @keyframes scroll-card-reveal {
       from {
-        opacity: 0.25;
-        transform: translateY(22px) scale(0.97);
+        opacity: 0.72;
+        translate: 0 14px;
       }
       to {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        translate: 0 0;
       }
     }
 
     .scroll-reveal {
       animation: scroll-card-reveal auto linear backwards;
       animation-timeline: view();
-      animation-range: entry 0% entry 65%;
+      animation-range: entry 0% cover 18%;
     }
   }
 
@@ -395,20 +428,20 @@
     animation: button-sheen 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* --- Smooth SPA route / page transition --- */
+  /* --- Smooth SPA route / page transition (no lingering transform layer) --- */
   @keyframes page-enter {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      translate: 0 8px;
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      translate: 0 0;
     }
   }
 
   .page-transition {
-    animation: page-enter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: page-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   /* --- Animated header navigation underline --- */

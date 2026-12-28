@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SmoothImage } from '@/components/ui/smooth-image'
 import {
   formatStatusLabel,
   submitGuestOrder,
@@ -145,16 +146,18 @@ export function ProductDetailPage() {
 
       <div className="mt-6 grid gap-8 md:grid-cols-2">
         <div className="space-y-3">
-          <div className="aspect-square overflow-hidden rounded-xl border border-border bg-muted">
+          <div className="aspect-square overflow-hidden rounded-2xl border border-border bg-muted shadow-xs">
             {activeImage ? (
-              <img
+              <SmoothImage
                 src={resolveImageUrl(activeImage.url)}
                 alt={activeImage.alt_text ?? product.name}
                 width={640}
                 height={640}
+                loading="eager"
                 fetchPriority="high"
                 decoding="async"
                 className="size-full object-cover"
+                fallbackIconClassName="size-16"
               />
             ) : (
               <div className="flex size-full items-center justify-center text-muted-foreground">

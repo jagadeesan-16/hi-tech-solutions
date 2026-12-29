@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, CheckCircle2, Loader2, Package, ShoppingBag, Smartphone } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, Loader2, Package, ShoppingCart, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -25,7 +25,6 @@ import {
   resolveImageUrl,
 } from './catalog-api'
 import { addToOrderBag } from './order-bag'
-import { OrderBagDrawer } from './OrderBagDrawer'
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
@@ -263,9 +262,9 @@ export function ProductDetailPage() {
                     {addedToBag ? (
                       <Check className="size-4" aria-hidden="true" />
                     ) : (
-                      <ShoppingBag className="size-4" aria-hidden="true" />
+                      <ShoppingCart className="size-4" aria-hidden="true" />
                     )}
-                    <span>{addedToBag ? 'Added to Order Bag' : 'Add to Multi-Order'}</span>
+                    <span>{addedToBag ? 'Added to Cart' : 'Add to Cart'}</span>
                   </Button>
                 ) : null}
               </div>
@@ -483,7 +482,6 @@ export function ProductDetailPage() {
           )}
         </div>
       </div>
-      <OrderBagDrawer />
     </section>
   )
 }

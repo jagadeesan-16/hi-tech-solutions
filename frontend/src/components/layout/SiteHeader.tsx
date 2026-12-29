@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { LogOut, Menu, Shield, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/auth-context'
+import { OrderBagDrawer } from '@/features/catalog/OrderBagDrawer'
 import { BrandLogo } from './BrandLogo'
 import {
   Sheet,
@@ -52,9 +53,13 @@ export function SiteHeader() {
               {item.label}
             </NavLink>
           ))}
+          <OrderBagDrawer variant="nav" />
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <div className="lg:hidden">
+            <OrderBagDrawer variant="mobile" />
+          </div>
           {user ? (
             <>
               <Link

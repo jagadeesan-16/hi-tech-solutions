@@ -5,7 +5,7 @@ import {
   Minus,
   Package,
   Plus,
-  ShoppingBag,
+  ShoppingCart,
   Smartphone,
   Trash2,
 } from 'lucide-react'
@@ -32,7 +32,11 @@ import {
   useOrderBag,
 } from './order-bag'
 
-export function OrderBagDrawer() {
+export function OrderBagDrawer({
+  variant = 'nav',
+}: {
+  variant?: 'nav' | 'mobile'
+}) {
   const items = useOrderBag()
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<'items' | 'form' | 'confirm' | 'done'>('items')
@@ -58,10 +62,6 @@ export function OrderBagDrawer() {
 
   const totalCount = items.reduce((sum, i) => sum + i.quantity, 0)
   const totalPaise = items.reduce((sum, i) => sum + i.price_paise * i.quantity, 0)
-
-  if (items.length === 0 && !open && !batchResult) {
-    return null
-  }
 
   const openDrawer = () => {
     setError(null)
@@ -128,18 +128,35 @@ export function OrderBagDrawer() {
 
   return (
     <>
-      {items.length > 0 ? (
+      {variant === 'nav' ? (
         <button
           type="button"
           onClick={openDrawer}
-          className="btn-modern btn-modern-primary fixed right-4 bottom-5 z-40 inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="nav-link-animated inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ShoppingBag className="size-4" aria-hidden="true" />
-          <span>
-            Order Bag ({totalCount}) • {formatPriceINR(totalPaise)}
-          </span>
+          <ShoppingCart className="size-4" aria-hidden="true" />
+          <span>Cart</span>
+          {totalCount > 0 ? (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold leading-5 text-primary-foreground">
+              {totalCount}
+            </span>
+          ) : null}
         </button>
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          onClick={openDrawer}
+          aria-label={totalCount > 0 ? `Open Cart (${totalCount} items)` : 'Open Cart'}
+          className="relative inline-flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ShoppingCart className="size-4" aria-hidden="true" />
+          {totalCount > 0 ? (
+            <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-4 text-primary-foreground">
+              {totalCount}
+            </span>
+          ) : null}
+        </button>
+      )}
 
       <Sheet
         open={open}
@@ -159,7 +176,7 @@ export function OrderBagDrawer() {
                   ? 'Review & Confirm Order'
                   : step === 'form'
                     ? 'Order Details'
-                    : `Selected Products (${totalCount})`}
+                    : `Cart (${totalCount})`}
             </SheetTitle>
           </SheetHeader>
 
@@ -174,7 +191,14 @@ export function OrderBagDrawer() {
               items.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center py-12 text-center text-sm text-muted-foreground">
                   <Package className="size-8" aria-hidden="true" />
-                  <p className="mt-2">No products selected yet.</p>
+                  <p className="mt-2">Your cart is empty.</p>
+                  <Link
+                    to="/shop"
+                    onClick={() => setOpen(false)}
+                    className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Browse Products
+                  </Link>
                 </div>
               ) : (
                 <>

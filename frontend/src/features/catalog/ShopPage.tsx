@@ -18,7 +18,6 @@ import {
   type ProductSort,
 } from './catalog-api'
 import { addToOrderBag } from './order-bag'
-import { OrderBagDrawer } from './OrderBagDrawer'
 
 const PAGE_SIZE = 12
 
@@ -446,7 +445,7 @@ export function ShopPage() {
                             ) : (
                               <>
                                 <Plus className="size-3.5" aria-hidden="true" />
-                                <span>Add to Order</span>
+                                <span>Add to Cart</span>
                               </>
                             )}
                           </button>
@@ -486,7 +485,6 @@ export function ShopPage() {
           ) : null}
         </>
       )}
-      <OrderBagDrawer />
     </section>
   )
 }

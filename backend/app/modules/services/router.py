@@ -1,5 +1,6 @@
 """Public guest booking/order/tracking routes and STAFF/ADMIN operational endpoints."""
 
+import re
 from typing import Annotated
 from uuid import UUID
 
@@ -68,6 +69,8 @@ from app.modules.settings.router import get_or_default_settings
 
 services_router = APIRouter(tags=["guest-services"])
 staff_services_router = APIRouter(prefix="/staff", tags=["staff-operations"])
+
+_ORDER_BATCH_REF_RE = re.compile(r"^HT-ORD-[A-F0-9]{8}$")
 
 
 def _to_quote(q: Quotation) -> QuotationResponse:
@@ -297,9 +300,9 @@ async def submit_guest_order(
     background_tasks: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> GuestOrderPublicSummary:
-    order = await create_guest_order(session, payload)
+    order, created = await create_guest_order(session, payload)
     settings: Settings = request.app.state.settings
-    if settings.email_notifications_enabled:
+    if created and settings.email_notifications_enabled:
         owner = await _owner_email(request, session)
         background_tasks.add_task(
             notify_order_submitted,
@@ -331,11 +334,11 @@ async def submit_guest_order_batch(
     background_tasks: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> GuestOrderBatchResponse:
-    group_ref, orders = await create_guest_order_batch(session, payload)
+    group_ref, orders, created = await create_guest_order_batch(session, payload)
     total_paise = sum(o.total_paise for o in orders)
     total_qty = sum(o.quantity for o in orders)
     settings: Settings = request.app.state.settings
-    if settings.email_notifications_enabled:
+    if created and settings.email_notifications_enabled:
         owner = await _owner_email(request, session)
         first = orders[0]
         background_tasks.add_task(
@@ -394,9 +397,61 @@ async def track_request(
 
     if ref.startswith("HT-ORD-"):
         order = (await session.execute(select(GuestOrder).where(GuestOrder.order_no == ref))).scalar_one_or_none()
-        if order is None or not phones_match(order.customer_phone, payload.phone):
-            raise NotFoundError("No matching request found. Check your reference number and phone.")
-        return _to_order_public(order)
+        if order is not None:
+            if not phones_match(order.customer_phone, payload.phone):
+                raise NotFoundError("No matching request found. Check your reference number and phone.")
+            return _to_order_public(order)
+
+        if _ORDER_BATCH_REF_RE.fullmatch(ref):
+            batch_orders = list(
+                (
+                    await session.execute(
+                        select(GuestOrder)
+                        .where(GuestOrder.order_no.like(f"{ref}-%"))
+                        .order_by(GuestOrder.order_no.asc())
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if batch_orders and all(phones_match(o.customer_phone, payload.phone) for o in batch_orders):
+                if len(batch_orders) == 1:
+                    return _to_order_public(batch_orders[0])
+                statuses = {o.status for o in batch_orders}
+                if "PENDING" in statuses:
+                    agg_status = "PENDING"
+                elif statuses == {"CANCELLED"}:
+                    agg_status = "CANCELLED"
+                elif statuses == {"COMPLETED"}:
+                    agg_status = "COMPLETED"
+                else:
+                    agg_status = next(o.status for o in batch_orders if o.status != "CANCELLED")
+
+                pay_statuses = {o.payment_status for o in batch_orders}
+                if pay_statuses == {"VERIFIED"}:
+                    agg_payment = "VERIFIED"
+                elif "PENDING_VERIFICATION" in pay_statuses:
+                    agg_payment = "PENDING_VERIFICATION"
+                else:
+                    agg_payment = batch_orders[0].payment_status
+
+                preview = ", ".join(f"{o.product_name} × {o.quantity}" for o in batch_orders[:2])
+                extra = f" (+{len(batch_orders) - 2} more)" if len(batch_orders) > 2 else ""
+                return GuestOrderPublicSummary(
+                    reference_no=ref,
+                    product_name=f"{len(batch_orders)} items: {preview}{extra}",
+                    product_sku=f"{len(batch_orders)} ITEMS",
+                    quantity=sum(o.quantity for o in batch_orders),
+                    unit_price_paise=0,
+                    total_paise=sum(o.total_paise for o in batch_orders),
+                    status=agg_status,
+                    payment_method=batch_orders[0].payment_method,
+                    payment_status=agg_payment,
+                    created_at=batch_orders[0].created_at,
+                    updated_at=max(o.updated_at for o in batch_orders),
+                )
+
+        raise NotFoundError("No matching request found. Check your reference number and phone.")
 
     raise NotFoundError("No matching request found. Check your reference number and phone.")
 

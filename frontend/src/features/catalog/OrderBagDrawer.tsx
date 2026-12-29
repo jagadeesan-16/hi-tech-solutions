@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
   Loader2,
@@ -37,6 +37,7 @@ export function OrderBagDrawer({
 }: {
   variant?: 'nav' | 'mobile'
 }) {
+  const queryClient = useQueryClient()
   const items = useOrderBag()
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<'items' | 'form' | 'confirm' | 'done'>('items')
@@ -94,10 +95,12 @@ export function OrderBagDrawer({
     }
     setError(null)
     setConfirmed(false)
+    setIdempotencyKey(crypto.randomUUID())
     setStep('confirm')
   }
 
   const submitBatch = async () => {
+    if (submitting) return
     if (!confirmed || items.length === 0) {
       setError('Please confirm your order before submitting.')
       return
@@ -118,8 +121,12 @@ export function OrderBagDrawer({
       setSentEmail(email.trim())
       setBatchResult(result)
       clearOrderBag()
+      void queryClient.invalidateQueries({ queryKey: ['public-products'] })
+      void queryClient.invalidateQueries({ queryKey: ['public-product'] })
       setStep('done')
     } catch (err) {
+      void queryClient.invalidateQueries({ queryKey: ['public-products'] })
+      void queryClient.invalidateQueries({ queryKey: ['public-product'] })
       setError(err instanceof Error ? err.message : 'Could not place order.')
     } finally {
       setSubmitting(false)

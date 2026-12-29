@@ -137,7 +137,9 @@ export function TrackRequestPage() {
               <div className="space-y-3">
                 <div className="space-y-1">
                   <p>Quantity: <strong>{result.quantity}</strong></p>
-                  <p>Unit Price: <strong>{formatPriceINR(result.unit_price_paise)}</strong></p>
+                  {result.unit_price_paise > 0 ? (
+                    <p>Unit Price: <strong>{formatPriceINR(result.unit_price_paise)}</strong></p>
+                  ) : null}
                   <p>Total: <strong>{formatPriceINR(result.total_paise)}</strong></p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <span className="text-muted-foreground">Payment:</span>

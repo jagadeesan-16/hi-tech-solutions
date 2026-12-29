@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, CheckCircle2, Loader2, Package, ShoppingCart, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -27,6 +27,7 @@ import {
 import { addToOrderBag } from './order-bag'
 
 export function ProductDetailPage() {
+  const queryClient = useQueryClient()
   const { slug = '' } = useParams()
   const [selectedIndex, setSelectedIndex] = useState(0)
 
@@ -111,10 +112,12 @@ export function ProductDetailPage() {
     }
     setOrderError(null)
     setConfirmed(false)
+    setIdempotencyKey(crypto.randomUUID())
     setOrderStep('confirm')
   }
 
   const confirmAndPlaceOrder = async () => {
+    if (submitting) return
     if (!confirmed) {
       setOrderError('Please confirm your order before submitting.')
       return
@@ -135,8 +138,11 @@ export function ProductDetailPage() {
       })
       setCreatedOrder(result)
       setOrderStep('done')
+      void queryClient.invalidateQueries({ queryKey: ['public-products'] })
       void productQuery.refetch()
     } catch (err) {
+      void queryClient.invalidateQueries({ queryKey: ['public-products'] })
+      void productQuery.refetch()
       setOrderError(err instanceof Error ? err.message : 'Could not place order.')
     } finally {
       setSubmitting(false)

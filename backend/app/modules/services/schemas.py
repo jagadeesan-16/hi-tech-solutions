@@ -195,7 +195,12 @@ class GuestOrderCreateRequest(BaseModel):
     customer_email: EmailStr | None = None
     delivery_address: str = Field(min_length=8, max_length=1000)
     notes: str | None = Field(default=None, max_length=1000)
-    idempotency_key: str | None = Field(default=None, min_length=8, max_length=80)
+    idempotency_key: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=80,
+        pattern=r"^[A-Za-z0-9.-]+$",
+    )
     confirmed: Literal[True]
 
 
@@ -215,7 +220,12 @@ class GuestOrderBatchCreateRequest(BaseModel):
     customer_email: EmailStr | None = None
     delivery_address: str = Field(min_length=8, max_length=1000)
     notes: str | None = Field(default=None, max_length=1000)
-    idempotency_key: str | None = Field(default=None, min_length=8, max_length=64)
+    idempotency_key: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9.-]+$",
+    )
     confirmed: Literal[True]
 
 

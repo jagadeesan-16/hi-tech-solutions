@@ -4,6 +4,7 @@ import re
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -96,7 +97,11 @@ async def create_category(
         metadata={"slug": category.slug},
         request_id=request_id,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError(f"Category slug '{slug}' already exists.") from None
     await session.refresh(category)
     return category
 
@@ -134,7 +139,11 @@ async def update_category(
         metadata={"fields": sorted(updates.keys())},
         request_id=request_id,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError(f"Category slug '{category.slug}' already exists.") from None
     await session.refresh(category)
     return category
 
@@ -378,7 +387,11 @@ async def create_product(
         metadata={"sku": product.sku, "price_paise": product.price_paise, "stock": product.stock_quantity},
         request_id=request_id,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError("Product SKU or slug conflicted with a concurrent update.") from None
     return await get_product_by_id(session, product.id)
 
 
@@ -426,7 +439,11 @@ async def update_product(
         metadata={"fields": sorted(updates.keys())},
         request_id=request_id,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError("Product SKU or slug conflicted with a concurrent update.") from None
     return await get_product_by_id(session, product.id)
 
 
@@ -714,7 +731,11 @@ async def bulk_import_products(
         metadata={"created": created, "skipped": skipped, "errors": errors},
         request_id=request_id,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError("Bulk import conflicted with a concurrent catalog change. Please retry.") from None
     return created, skipped, errors, results
 
 
@@ -800,7 +821,13 @@ async def duplicate_product(
         metadata={"source_id": str(source.id), "copy_image": payload.copy_image},
         request_id=request_id,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError(
+            "Duplicate product SKU or slug conflicted with a concurrent update. Please retry."
+        ) from None
     return await get_product_by_id(session, clone.id)
 
 

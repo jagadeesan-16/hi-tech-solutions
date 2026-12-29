@@ -180,7 +180,11 @@ async def update_repair_status(
     actor_id: UUID,
     request_id: str | None = None,
 ) -> RepairRequest:
-    repair = await get_repair_by_id(session, repair_id)
+    repair = (
+        await session.execute(select(RepairRequest).where(RepairRequest.id == repair_id).with_for_update())
+    ).scalar_one_or_none()
+    if repair is None:
+        raise NotFoundError("Repair request not found.")
     validate_transition(REPAIR_TRANSITIONS, repair.status, new_status)
     old_status = repair.status
     repair.status = new_status
@@ -273,7 +277,11 @@ async def update_cctv_status(
     actor_id: UUID,
     request_id: str | None = None,
 ) -> CctvRequest:
-    cctv = await get_cctv_by_id(session, cctv_id)
+    cctv = (
+        await session.execute(select(CctvRequest).where(CctvRequest.id == cctv_id).with_for_update())
+    ).scalar_one_or_none()
+    if cctv is None:
+        raise NotFoundError("CCTV request not found.")
     validate_transition(CCTV_TRANSITIONS, cctv.status, new_status)
     old = cctv.status
     cctv.status = new_status
@@ -299,7 +307,11 @@ async def create_quotation(
     actor_id: UUID,
     request_id: str | None = None,
 ) -> Quotation:
-    cctv = await get_cctv_by_id(session, cctv_id)
+    cctv = (
+        await session.execute(select(CctvRequest).where(CctvRequest.id == cctv_id).with_for_update())
+    ).scalar_one_or_none()
+    if cctv is None:
+        raise NotFoundError("CCTV request not found.")
     if cctv.status in {"COMPLETED", "CANCELLED", "DECLINED"}:
         raise ConflictError(f"Cannot issue a quotation when request status is {cctv.status}.")
 
@@ -382,13 +394,13 @@ async def accept_quotation_guest(
 # --- Confirmed Guest Product Orders ---
 
 
-async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateRequest) -> GuestOrder:
+async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateRequest) -> tuple[GuestOrder, bool]:
     if payload.idempotency_key:
         existing = (
             await session.execute(select(GuestOrder).where(GuestOrder.idempotency_key == payload.idempotency_key))
         ).scalar_one_or_none()
         if existing is not None:
-            return existing
+            return existing, False
 
     # Lock product row to prevent overselling and ALWAYS compute totals server-side.
     stmt = (
@@ -460,16 +472,23 @@ async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateReq
                 await session.execute(select(GuestOrder).where(GuestOrder.idempotency_key == payload.idempotency_key))
             ).scalar_one_or_none()
             if existing_retry is not None:
-                return existing_retry
+                return existing_retry, False
         raise ConflictError("Order request conflicted with a concurrent submission. Please retry.") from None
     await session.refresh(order)
-    return order
+    return order, True
+
+
+def _batch_group_ref(orders: list[GuestOrder]) -> str:
+    first_no = orders[0].order_no
+    if len(orders) > 1 or first_no.count("-") >= 3:
+        return first_no.rsplit("-", 1)[0]
+    return first_no
 
 
 async def create_guest_order_batch(
     session: AsyncSession,
     payload: GuestOrderBatchCreateRequest,
-) -> tuple[str, list[GuestOrder]]:
+) -> tuple[str, list[GuestOrder], bool]:
     """Atomically place a multi-product guest order with server-calculated totals.
 
     Locks all requested product rows in sorted UUID order to avoid deadlocks and
@@ -488,24 +507,22 @@ async def create_guest_order_batch(
         merged_qty[item.product_id] = new_qty
 
     if payload.idempotency_key:
-        first_key = f"{payload.idempotency_key}:1"
-        existing_first = (
-            await session.execute(select(GuestOrder).where(GuestOrder.idempotency_key == first_key))
-        ).scalar_one_or_none()
-        if existing_first is not None:
-            group_ref = existing_first.order_no.rsplit("-", 1)[0]
-            all_existing = list(
-                (
-                    await session.execute(
-                        select(GuestOrder)
-                        .where(GuestOrder.order_no.like(f"{group_ref}-%"))
-                        .order_by(GuestOrder.order_no.asc())
-                    )
+        # Match strictly by idempotency_key prefix (never order_no.like) to prevent
+        # cross-customer order leakage on single-item batch retries.
+        idem_prefix = f"{payload.idempotency_key}:%"
+        all_existing = list(
+            (
+                await session.execute(
+                    select(GuestOrder)
+                    .where(GuestOrder.idempotency_key.like(idem_prefix))
+                    .order_by(GuestOrder.order_no.asc())
                 )
-                .scalars()
-                .all()
             )
-            return group_ref, all_existing
+            .scalars()
+            .all()
+        )
+        if all_existing:
+            return _batch_group_ref(all_existing), all_existing, False
 
     sorted_ids = sorted(merged_qty.keys(), key=str)
     products_stmt = (
@@ -595,11 +612,26 @@ async def create_guest_order_batch(
         await session.commit()
     except IntegrityError:
         await session.rollback()
+        if payload.idempotency_key:
+            idem_prefix = f"{payload.idempotency_key}:%"
+            existing_retry = list(
+                (
+                    await session.execute(
+                        select(GuestOrder)
+                        .where(GuestOrder.idempotency_key.like(idem_prefix))
+                        .order_by(GuestOrder.order_no.asc())
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if existing_retry:
+                return _batch_group_ref(existing_retry), existing_retry, False
         raise ConflictError("Order request conflicted with a concurrent submission. Please retry.") from None
 
     for order in created_orders:
         await session.refresh(order)
-    return batch_ref, created_orders
+    return batch_ref, created_orders, True
 
 
 async def list_guest_orders(session: AsyncSession, *, limit: int = 50, offset: int = 0) -> list[GuestOrder]:

@@ -77,7 +77,7 @@ export function ServicesPage() {
                 : service.slug === 'device-exchange'
                   ? '/book-service?type=EXCHANGE'
                   : service.slug === 'refurbished'
-                    ? '/shop'
+                    ? '/shop?group=refurbished'
                     : '/book-service'
           const ctaLabel =
             service.slug === 'cctv-installation'

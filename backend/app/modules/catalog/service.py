@@ -3,7 +3,7 @@
 import re
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -19,6 +19,7 @@ from app.modules.catalog.schemas import (
     CategoryUpdateRequest,
     ProductCreateRequest,
     ProductDuplicateRequest,
+    ProductGroup,
     ProductSort,
     ProductUpdateRequest,
 )
@@ -151,12 +152,31 @@ def _apply_sort(stmt: Select[Product], sort: ProductSort) -> Select[Product]:
     return stmt.order_by(Product.created_at.desc())
 
 
+PRODUCT_GROUP_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "accessories": ("case", "cover", "cable", "usb", "charger", "adapter", "holder", "power"),
+    "audio-glass": (
+        "audio",
+        "earphone",
+        "earbud",
+        "headphone",
+        "neckband",
+        "speaker",
+        "glass",
+        "screen",
+        "protector",
+        "tempered",
+    ),
+    "refurbished": ("refurb", "second", "used", "pre-owned", "preowned", "old phone", "laptop", "desktop"),
+}
+
+
 async def list_products(
     session: AsyncSession,
     *,
     public_only: bool,
     search: str | None = None,
     category_slug: str | None = None,
+    group: ProductGroup | None = None,
     featured_only: bool = False,
     min_price_paise: int | None = None,
     max_price_paise: int | None = None,
@@ -181,12 +201,26 @@ async def list_products(
     count_stmt = select(func.count()).select_from(Product)
     data_stmt = select(Product).options(selectinload(Product.category), selectinload(Product.images))
 
+    joined_category = False
     if category_slug:
         count_stmt = count_stmt.join(Category, Category.id == Product.category_id)
         data_stmt = data_stmt.join(Category, Category.id == Product.category_id)
+        joined_category = True
         filters.append(Category.slug == category_slug)
         if public_only:
             filters.append(Category.is_active.is_(True))
+
+    if group and group in PRODUCT_GROUP_KEYWORDS:
+        if not joined_category:
+            count_stmt = count_stmt.outerjoin(Category, Category.id == Product.category_id)
+            data_stmt = data_stmt.outerjoin(Category, Category.id == Product.category_id)
+        clauses: list[ColumnElement[bool]] = []
+        for kw in PRODUCT_GROUP_KEYWORDS[group]:
+            pat = f"%{kw}%"
+            clauses.append(Product.name.ilike(pat))
+            clauses.append(Category.name.ilike(pat))
+            clauses.append(Category.slug.ilike(pat))
+        filters.append(or_(*clauses))
 
     if filters:
         count_stmt = count_stmt.where(*filters)

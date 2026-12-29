@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Package, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -14,13 +14,45 @@ import {
   formatPriceINR,
   getAvailabilityMeta,
   resolveImageUrl,
+  type ProductGroup,
   type ProductSort,
 } from './catalog-api'
 
 const PAGE_SIZE = 12
 
+const GROUP_META: Record<
+  ProductGroup,
+  { title: string; subtitle: string; keywords: string[]; emptyMessage: string }
+> = {
+  accessories: {
+    title: 'Cases, Cables & Chargers',
+    subtitle: 'Mobile covers, cables, adapters, chargers, holders, and power accessories.',
+    keywords: ['case', 'cover', 'cable', 'usb', 'charger', 'adapter', 'holder', 'power'],
+    emptyMessage: 'No matching cases, cables, or chargers are published yet.',
+  },
+  'audio-glass': {
+    title: 'Audio & Tempered Glass',
+    subtitle: 'Earphones, earbuds, speakers, headphones, and screen protection.',
+    keywords: ['audio', 'earphone', 'earbud', 'headphone', 'neckband', 'speaker', 'glass', 'screen', 'protector', 'tempered'],
+    emptyMessage: 'No audio gear or tempered glass products are published yet.',
+  },
+  refurbished: {
+    title: 'Refurbished / Seconds Devices',
+    subtitle: 'Checked pre-owned phones, laptops, and desktops.',
+    keywords: ['refurb', 'second', 'used', 'pre-owned', 'preowned', 'old phone', 'laptop', 'desktop'],
+    emptyMessage: 'No refurbished or second-hand devices are listed online yet. Contact us to check current stock.',
+  },
+}
+
+const VALID_GROUPS = new Set<ProductGroup>(['accessories', 'audio-glass', 'refurbished'])
+
 export function ShopPage() {
   const { slug: routeCategory } = useParams()
+  const [searchParams] = useSearchParams()
+  const rawGroup = searchParams.get('group') as ProductGroup | null
+  const activeGroup: ProductGroup | undefined =
+    !routeCategory && rawGroup && VALID_GROUPS.has(rawGroup) ? rawGroup : undefined
+
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ProductSort>('newest')
@@ -32,13 +64,22 @@ export function ShopPage() {
   })
 
   const productsQuery = useQuery({
-    queryKey: ['public-products', { query, category: routeCategory, sort, offset }],
+    queryKey: ['public-products', { query, category: routeCategory, group: activeGroup, sort, offset }],
     queryFn: ({ signal }) =>
       fetchPublicProducts(
-        { q: query, category: routeCategory, sort, limit: PAGE_SIZE, offset },
+        { q: query, category: routeCategory, group: activeGroup, sort, limit: PAGE_SIZE, offset },
         signal
       ),
   })
+
+  const visibleCategories = activeGroup
+    ? (categoriesQuery.data ?? []).filter((cat) => {
+        const hay = `${cat.name} ${cat.slug}`.toLowerCase()
+        return GROUP_META[activeGroup].keywords.some((kw) => hay.includes(kw))
+      })
+    : categoriesQuery.data ?? []
+
+  const groupInfo = activeGroup ? GROUP_META[activeGroup] : null
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -57,10 +98,14 @@ export function ShopPage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
             {routeCategory
               ? categoriesQuery.data?.find((c) => c.slug === routeCategory)?.name ?? 'Products'
-              : 'Product Catalog'}
+              : groupInfo
+                ? groupInfo.title
+                : 'Product Catalog'}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Browse accessories with up-to-date pricing and availability.
+            {groupInfo
+              ? groupInfo.subtitle
+              : 'Browse accessories with up-to-date pricing and availability.'}
           </p>
         </div>
 
@@ -91,14 +136,47 @@ export function ShopPage() {
             to="/shop"
             onClick={() => setOffset(0)}
             className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              !routeCategory
+              !routeCategory && !activeGroup
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border bg-background text-muted-foreground hover:text-foreground'
             }`}
           >
-            All
+            All Products
           </Link>
-          {categoriesQuery.data?.map((cat) => (
+          <Link
+            to="/shop?group=accessories"
+            onClick={() => setOffset(0)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              activeGroup === 'accessories'
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Cases, Cables &amp; Chargers
+          </Link>
+          <Link
+            to="/shop?group=audio-glass"
+            onClick={() => setOffset(0)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              activeGroup === 'audio-glass'
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Audio &amp; Glass
+          </Link>
+          <Link
+            to="/shop?group=refurbished"
+            onClick={() => setOffset(0)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              activeGroup === 'refurbished'
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Refurbished / Seconds
+          </Link>
+          {visibleCategories.map((cat) => (
             <Link
               key={cat.id}
               to={`/categories/${cat.slug}`}
@@ -158,12 +236,32 @@ export function ShopPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Package className="size-6" aria-hidden="true" />
             </div>
-            <h2 className="mt-4 text-lg font-semibold text-foreground">No products published yet</h2>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">
+              {groupInfo ? 'No matching items yet' : 'No products published yet'}
+            </h2>
             <p className="mt-1 max-w-md text-sm text-muted-foreground">
               {query
                 ? `No published items matched "${query}".`
-                : 'Products added and published by the admin will appear here automatically with verified pricing and availability.'}
+                : groupInfo
+                  ? groupInfo.emptyMessage
+                  : 'Products added and published by the admin will appear here automatically with verified pricing and availability.'}
             </p>
+            {groupInfo ? (
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Link
+                  to="/shop"
+                  className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  Show All Products
+                </Link>
+                <Link
+                  to="/contact"
+                  className="inline-flex h-9 items-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  Contact Shop
+                </Link>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : (

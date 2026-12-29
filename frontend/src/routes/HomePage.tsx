@@ -29,13 +29,13 @@ const OFFERINGS = [
     title: 'Cases, Cables & Chargers',
     description: 'Mobile covers, cables, adapters, chargers, holders, and everyday accessories.',
     icon: Smartphone,
-    to: '/shop',
+    to: '/shop?group=accessories',
   },
   {
     title: 'Audio & Tempered Glass',
     description: 'Wired earphones, compatible earbuds, and screen protection.',
     icon: Headphones,
-    to: '/shop',
+    to: '/shop?group=audio-glass',
   },
   {
     title: 'Mobile & Laptop Repair',

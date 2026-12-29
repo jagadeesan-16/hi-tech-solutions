@@ -3,6 +3,7 @@ import { publicEnv } from '@/lib/env'
 
 export type AvailabilityStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'check_availability'
 export type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'name_asc'
+export type ProductGroup = 'accessories' | 'audio-glass' | 'refurbished'
 
 export interface Category {
   id: string
@@ -110,6 +111,7 @@ export function fetchPublicProducts(
   params: {
     q?: string
     category?: string
+    group?: ProductGroup
     featured?: boolean
     sort?: ProductSort
     limit?: number
@@ -120,6 +122,7 @@ export function fetchPublicProducts(
   const sp = new URLSearchParams()
   if (params.q?.trim()) sp.set('q', params.q.trim())
   if (params.category) sp.set('category', params.category)
+  if (params.group) sp.set('group', params.group)
   if (params.featured) sp.set('featured', 'true')
   if (params.sort) sp.set('sort', params.sort)
   if (params.limit !== undefined) sp.set('limit', String(params.limit))

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 AvailabilityStatus = Literal["in_stock", "low_stock", "out_of_stock", "check_availability"]
 ProductSort = Literal["newest", "price_asc", "price_desc", "name_asc"]
+ProductGroup = Literal["accessories", "audio-glass", "refurbished"]
 
 
 class CategoryCreateRequest(BaseModel):

@@ -419,6 +419,15 @@ async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateReq
     if product.track_inventory:
         available = product.stock_quantity - product.reserved_quantity
         if available < payload.quantity:
+            await session.rollback()
+            if payload.idempotency_key:
+                existing_retry = (
+                    await session.execute(
+                        select(GuestOrder).where(GuestOrder.idempotency_key == payload.idempotency_key)
+                    )
+                ).scalar_one_or_none()
+                if existing_retry is not None:
+                    return existing_retry, False
             raise ConflictError("Insufficient stock available for the requested quantity.")
         product.reserved_quantity += payload.quantity
         session.add(
@@ -556,6 +565,21 @@ async def create_guest_order_batch(
             available = product.stock_quantity - product.reserved_quantity
             if available < qty:
                 await session.rollback()
+                if payload.idempotency_key:
+                    idem_prefix = f"{payload.idempotency_key}:%"
+                    existing_retry = list(
+                        (
+                            await session.execute(
+                                select(GuestOrder)
+                                .where(GuestOrder.idempotency_key.like(idem_prefix))
+                                .order_by(GuestOrder.order_no.asc())
+                            )
+                        )
+                        .scalars()
+                        .all()
+                    )
+                    if existing_retry:
+                        return _batch_group_ref(existing_retry), existing_retry, False
                 raise ConflictError(f"Insufficient stock available for '{product.name}'.")
             product.reserved_quantity += qty
             session.add(

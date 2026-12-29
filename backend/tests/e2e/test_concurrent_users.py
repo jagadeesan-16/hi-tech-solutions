@@ -147,6 +147,12 @@ class _FakeTransactionalSession:
         return None
 
     async def commit(self) -> None:
+        existing_keys = {o.idempotency_key for o in self._store.orders.values() if o.idempotency_key is not None}
+        for order in self._pending_orders:
+            if order.idempotency_key is not None and order.idempotency_key in existing_keys:
+                raise IntegrityError("duplicate idempotency_key", {}, Exception("unique violation"))
+            if order.idempotency_key is not None:
+                existing_keys.add(order.idempotency_key)
         for order in self._pending_orders:
             self._store.orders[order.id] = order
             self._store.order_locks.setdefault(order.id, asyncio.Lock())
@@ -636,3 +642,242 @@ async def test_idempotent_retry_skips_duplicate_email_and_tracks_batch_group_ref
             assert body["total_paise"] == 189700
             assert body["unit_price_paise"] == 0
             assert "2 items:" in body["product_name"]
+
+
+async def test_ten_simultaneous_users_cart_add_and_purchase_stress() -> None:
+    """10 distinct users build carts (duplicates, reverse orders, single+batch) and buy at the exact same instant."""
+    prod_ids = sorted([uuid4(), uuid4(), uuid4(), uuid4()], key=str)
+    pid_a, pid_b, pid_c, pid_d = prod_ids
+    store = _LockedRowStore(
+        {
+            pid_a: SimpleNamespace(
+                id=pid_a,
+                name="SUPERVOOC Cable",
+                sku="CAB-A",
+                price_paise=39900,
+                stock_quantity=3,  # Hot low-stock item
+                reserved_quantity=0,
+                track_inventory=True,
+                is_published=True,
+                is_archived=False,
+            ),
+            pid_b: SimpleNamespace(
+                id=pid_b,
+                name="65W Fast Charger",
+                sku="CHG-B",
+                price_paise=89900,
+                stock_quantity=5,
+                reserved_quantity=0,
+                track_inventory=True,
+                is_published=True,
+                is_archived=False,
+            ),
+            pid_c: SimpleNamespace(
+                id=pid_c,
+                name="boAt Neckband",
+                sku="NB-C",
+                price_paise=129900,
+                stock_quantity=8,
+                reserved_quantity=0,
+                track_inventory=True,
+                is_published=True,
+                is_archived=False,
+            ),
+            pid_d: SimpleNamespace(
+                id=pid_d,
+                name="Tempered Glass",
+                sku="TG-D",
+                price_paise=19900,
+                stock_quantity=12,
+                reserved_quantity=0,
+                track_inventory=True,
+                is_published=True,
+                is_archived=False,
+            ),
+        }
+    )
+
+    # All 11 checkout requests (10 distinct users + 1 simultaneous double-click by User 5)
+    # wait at a barrier so they hit checkout at the exact same instant.
+    barrier = asyncio.Barrier(11)
+
+    async def _run_cart_user(
+        label: str,
+        phone: str,
+        cart_lines: list[tuple[UUID, int]],
+        idem_key: str,
+        build_delay: float = 0.0,
+    ) -> tuple[str, str, str, list[GuestOrder]]:
+        # Simulate user adding products into their cart one by one
+        cart: list[GuestOrderBatchItem] = []
+        for pid, qty in cart_lines:
+            await asyncio.sleep(build_delay)
+            cart.append(GuestOrderBatchItem(product_id=pid, quantity=qty))
+        await barrier.wait()
+        session = _FakeTransactionalSession(store)
+        try:
+            ref, orders, created = await create_guest_order_batch(
+                session,  # type: ignore[arg-type]
+                GuestOrderBatchCreateRequest(
+                    items=cart,
+                    customer_name=label,
+                    customer_phone=phone,
+                    customer_email=f"{label.lower()}@example.com",
+                    delivery_address="12 Main Road, Mangalam 606752",
+                    idempotency_key=idem_key,
+                    confirmed=True,
+                ),
+            )
+            return (label, "OK" if created else "REPLAY", ref, orders)
+        except ConflictError:
+            await session.rollback()
+            return (label, "409", "", [])
+
+    async def _run_single_user(
+        label: str,
+        phone: str,
+        pid: UUID,
+        qty: int,
+        idem_key: str,
+    ) -> tuple[str, str, str, list[GuestOrder]]:
+        await barrier.wait()
+        session = _FakeTransactionalSession(store)
+        try:
+            order, created = await create_guest_order(
+                session,  # type: ignore[arg-type]
+                GuestOrderCreateRequest(
+                    product_id=pid,
+                    quantity=qty,
+                    customer_name=label,
+                    customer_phone=phone,
+                    customer_email=f"{label.lower()}@example.com",
+                    delivery_address="45 Bus Stand Road, Tiruvannamalai",
+                    idempotency_key=idem_key,
+                    confirmed=True,
+                ),
+            )
+            return (label, "OK" if created else "REPLAY", order.order_no, [order])
+        except ConflictError:
+            await session.rollback()
+            return (label, "409", "", [])
+
+    outcomes = await asyncio.gather(
+        # User 1: Cart [A, B]
+        _run_cart_user("User1", "9000000001", [(pid_a, 1), (pid_b, 1)], "u1-cart-key-0001", 0.002),
+        # User 2: Cart [B, A] (reverse order)
+        _run_cart_user("User2", "9000000002", [(pid_b, 1), (pid_a, 1)], "u2-cart-key-0002", 0.003),
+        # User 3: Cart [A, C, A] (duplicate line merge -> A=2, C=1)
+        _run_cart_user("User3", "9000000003", [(pid_a, 1), (pid_c, 1), (pid_a, 1)], "u3-cart-key-0003", 0.002),
+        # User 4: Single Order Now [A=1]
+        _run_single_user("User4", "9000000004", pid_a, 1, "u4-single-key-004"),
+        # User 5: Cart [D=2, C=1, B=1]
+        _run_cart_user("User5", "9000000005", [(pid_d, 2), (pid_c, 1), (pid_b, 1)], "u5-cart-key-0005", 0.001),
+        # User 5 DOUBLE-CLICK retry with exact same idempotency_key at the exact same instant
+        _run_cart_user("User5-Retry", "9000000005", [(pid_d, 2), (pid_c, 1), (pid_b, 1)], "u5-cart-key-0005", 0.001),
+        # User 6: Cart [C=2, D=3]
+        _run_cart_user("User6", "9000000006", [(pid_c, 2), (pid_d, 3)], "u6-cart-key-0006", 0.002),
+        # User 7: Cart [B=2, D=2]
+        _run_cart_user("User7", "9000000007", [(pid_b, 2), (pid_d, 2)], "u7-cart-key-0007", 0.002),
+        # User 8: Single Order Now [B=2]
+        _run_single_user("User8", "9000000008", pid_b, 2, "u8-single-key-008"),
+        # User 9: Cart [A=1, D=1]
+        _run_cart_user("User9", "9000000009", [(pid_a, 1), (pid_d, 1)], "u9-cart-key-0009", 0.001),
+        # User 10: Cart [C=2, B=1, D=1]
+        _run_cart_user("User10", "9000000010", [(pid_c, 2), (pid_b, 1), (pid_d, 1)], "u10-cart-key-010", 0.001),
+    )
+
+    phone_by_label = {
+        "User1": "9000000001",
+        "User2": "9000000002",
+        "User3": "9000000003",
+        "User4": "9000000004",
+        "User5": "9000000005",
+        "User5-Retry": "9000000005",
+        "User6": "9000000006",
+        "User7": "9000000007",
+        "User8": "9000000008",
+        "User9": "9000000009",
+        "User10": "9000000010",
+    }
+
+    # 1. Zero overselling on EVERY product
+    for pid, prod in store.products.items():
+        assert prod.reserved_quantity <= prod.stock_quantity, f"Oversold {prod.sku}!"
+        # 2. Exact inventory accounting matches committed orders
+        committed_qty = sum(o.quantity for o in store.orders.values() if o.product_id == pid)
+        assert prod.reserved_quantity == committed_qty, (
+            f"Drift on {prod.sku}: reserved={prod.reserved_quantity} != committed={committed_qty}"
+        )
+
+    # 3. Every rejected cart rolled back cleanly (ZERO partial/orphan reservations!)
+    for label, status, _ref, orders in outcomes:
+        if status == "409":
+            # User5 and User5-Retry share phone; only check solo users for zero orders
+            if not label.startswith("User5"):
+                orphans = [o for o in store.orders.values() if o.customer_phone == phone_by_label[label]]
+                assert orphans == [], f"Partial orphan order left for rejected {label}: {orphans}"
+        else:
+            # 4. Zero cross-customer order leakage
+            assert orders, f"{label} returned {status} with empty orders list"
+            for ord_row in orders:
+                assert ord_row.customer_phone == phone_by_label[label]
+
+    # 5. Deadlock prevention: every lock acquisition trace is strictly sorted ascending by UUID string
+    for trace in store.lock_acquisition_trace:
+        assert trace == sorted(trace, key=str), f"Out-of-order lock acquisition detected: {trace}"
+
+    # 6. Double-click safety for User5 + User5-Retry
+    u5_pair = [o for o in outcomes if o[0].startswith("User5")]
+    u5_committed = [o for o in store.orders.values() if o.customer_phone == "9000000005"]
+    if any(s in {"OK", "REPLAY"} for _, s, _, _ in u5_pair):
+        # Must store exactly 3 lines (D, C, B), NEVER 6 lines!
+        assert len(u5_committed) == 3, f"Double-click duplicated User5 order lines: {len(u5_committed)}"
+        refs = {r for _, s, r, _ in u5_pair if s in {"OK", "REPLAY"}}
+        assert len(refs) == 1, f"Double-click returned different refs: {refs}"
+    else:
+        assert u5_committed == []
+
+    # 7. At least some orders succeeded AND at least one contested request returned 409
+    assert any(s == "OK" for _, s, _, _ in outcomes)
+    assert any(s == "409" for _, s, _, _ in outcomes)
+
+
+async def test_double_click_on_last_single_unit_returns_confirmed_order_not_409() -> None:
+    """When only 1 unit remains and a buyer double-clicks simultaneously, both clicks get the confirmed order."""
+    pid = uuid4()
+    product = SimpleNamespace(
+        id=pid,
+        name="Last One Charger",
+        sku="LAST-1",
+        price_paise=99900,
+        stock_quantity=1,
+        reserved_quantity=0,
+        track_inventory=True,
+        is_published=True,
+        is_archived=False,
+    )
+    store = _LockedRowStore({pid: product})
+    barrier = asyncio.Barrier(2)
+
+    async def _click() -> tuple[str, str]:
+        await barrier.wait()
+        ref, orders, created = await create_guest_order_batch(
+            _FakeTransactionalSession(store),  # type: ignore[arg-type]
+            GuestOrderBatchCreateRequest(
+                items=[GuestOrderBatchItem(product_id=pid, quantity=1)],
+                customer_name="Fast Clicker",
+                customer_phone="9888877777",
+                customer_email="click@example.com",
+                delivery_address="12 Main Road, Mangalam 606752",
+                idempotency_key="last-unit-dblclick-1",
+                confirmed=True,
+            ),
+        )
+        assert len(orders) == 1
+        return (ref, "OK" if created else "REPLAY")
+
+    r1, r2 = await asyncio.gather(_click(), _click())
+    assert r1[0] == r2[0]
+    assert sorted([r1[1], r2[1]]) == ["OK", "REPLAY"]
+    assert product.reserved_quantity == 1
+    assert len(store.orders) == 1

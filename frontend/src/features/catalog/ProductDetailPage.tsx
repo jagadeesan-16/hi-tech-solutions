@@ -13,7 +13,6 @@ import {
   submitGuestOrder,
   type GuestOrderPublicSummary,
 } from '@/features/services/services-api'
-import { saveRecentReference } from '@/features/services/recent-refs'
 import {
   buildGpayUpiUrl,
   buildWhatsAppUrl,
@@ -132,11 +131,6 @@ export function ProductDetailPage() {
         idempotency_key: idempotencyKey || crypto.randomUUID(),
         confirmed: true,
       })
-      saveRecentReference({
-        ref: result.reference_no,
-        kind: 'order',
-        label: product.name,
-      })
       setCreatedOrder(result)
       setOrderStep('done')
       void productQuery.refetch()
@@ -243,7 +237,7 @@ export function ProductDetailPage() {
           {orderStep === 'idle' ? (
             <div className="pt-2">
               <Button disabled={!canOrder} onClick={startOrder} className="h-10 px-6">
-                {canOrder ? 'Order Now (No Login)' : 'Out of Stock'}
+                {canOrder ? 'Order Now' : 'Out of Stock'}
               </Button>
               <p className="mt-2 text-xs text-muted-foreground">
                 You will review and confirm your order details and total before submitting.

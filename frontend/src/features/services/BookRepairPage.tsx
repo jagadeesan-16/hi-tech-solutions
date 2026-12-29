@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { formatStatusLabel, submitGuestRepair, type DeviceType, type RepairPublicSummary } from './services-api'
-import { saveRecentReference } from './recent-refs'
 
 const VALID_DEVICE_TYPES: ReadonlySet<DeviceType> = new Set([
   'MOBILE',
@@ -63,11 +62,6 @@ export function BookRepairPage() {
         customer_phone: phone.trim(),
         customer_email: email.trim() || null,
         confirmed: true,
-      })
-      saveRecentReference({
-        ref: result.reference_no,
-        kind: 'repair',
-        label: `${brand.trim()} ${model.trim()}`,
       })
       setCreated(result)
       setStep('done')

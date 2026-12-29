@@ -13,6 +13,7 @@ import {
   submitGuestOrder,
   type GuestOrderPublicSummary,
 } from '@/features/services/services-api'
+import { saveRecentReference } from '@/features/services/recent-refs'
 import {
   buildGpayUpiUrl,
   buildWhatsAppUrl,
@@ -96,8 +97,15 @@ export function ProductDetailPage() {
 
   const goToConfirm = (e: React.FormEvent) => {
     e.preventDefault()
-    if (parsedQty < 1 || parsedQty > 50 || name.trim().length < 2 || phone.trim().length < 10 || address.trim().length < 8) {
-      setOrderError('Please complete quantity, name, valid phone, and delivery address.')
+    if (
+      parsedQty < 1 ||
+      parsedQty > 50 ||
+      name.trim().length < 2 ||
+      phone.trim().length < 10 ||
+      !email.trim().includes('@') ||
+      address.trim().length < 8
+    ) {
+      setOrderError('Please complete quantity, name, valid phone, email address, and delivery address.')
       return
     }
     setOrderError(null)
@@ -118,11 +126,16 @@ export function ProductDetailPage() {
         quantity: parsedQty,
         customer_name: name.trim(),
         customer_phone: phone.trim(),
-        customer_email: email.trim() || null,
+        customer_email: email.trim(),
         delivery_address: address.trim(),
         notes: notes.trim() || null,
         idempotency_key: idempotencyKey || crypto.randomUUID(),
         confirmed: true,
+      })
+      saveRecentReference({
+        ref: result.reference_no,
+        kind: 'order',
+        label: product.name,
       })
       setCreatedOrder(result)
       setOrderStep('done')
@@ -257,6 +270,12 @@ export function ProductDetailPage() {
                   {createdOrder.quantity} × {createdOrder.product_name} ={' '}
                   <strong className="text-foreground">{formatPriceINR(createdOrder.total_paise)}</strong>
                 </p>
+                {email.trim() ? (
+                  <p className="text-xs text-muted-foreground">
+                    Order confirmation and reference number <strong className="text-foreground">{createdOrder.reference_no}</strong> are being emailed to{' '}
+                    <strong className="text-foreground">{email.trim()}</strong>.
+                  </p>
+                ) : null}
 
                 <div className="space-y-2 rounded-lg border border-border bg-background p-4">
                   <div className="flex items-center gap-2 font-semibold text-foreground">
@@ -377,8 +396,17 @@ export function ProductDetailPage() {
                       <Input id="o-name" required value={name} onChange={(e) => setName(e.target.value)} />
                     </div>
                     <div className="space-y-1">
-                      <label htmlFor="o-email" className="text-xs font-medium">Email (optional)</label>
-                      <Input id="o-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                      <label htmlFor="o-email" className="text-xs font-medium">
+                        Email (for order confirmation &amp; reference number) *
+                      </label>
+                      <Input
+                        id="o-email"
+                        type="email"
+                        required
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="o-addr" className="text-xs font-medium">Delivery / Pickup Address *</label>

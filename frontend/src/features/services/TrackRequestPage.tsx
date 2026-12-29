@@ -17,6 +17,7 @@ import {
   trackGuestRequest,
   type TrackSummary,
 } from './services-api'
+import { loadRecentReferences } from './recent-refs'
 
 export function TrackRequestPage() {
   const [searchParams] = useSearchParams()
@@ -27,6 +28,7 @@ export function TrackRequestPage() {
   const [result, setResult] = useState<TrackSummary | null>(null)
   const [acceptConfirmId, setAcceptConfirmId] = useState<string | null>(null)
   const [acceptChecked, setAcceptChecked] = useState(false)
+  const [recentRefs] = useState(() => loadRecentReferences())
 
   const settingsQuery = useQuery({
     queryKey: ['public-settings'],
@@ -101,6 +103,26 @@ export function TrackRequestPage() {
             <p role="alert" className="mt-3 text-sm text-destructive">
               {error}
             </p>
+          ) : null}
+          {recentRefs.length > 0 ? (
+            <div className="mt-4 border-t border-border/70 pt-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Recent references saved on this device (enter your matching phone number above):
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {recentRefs.map((item) => (
+                  <button
+                    key={item.ref}
+                    type="button"
+                    onClick={() => setRefNo(item.ref)}
+                    className="rounded-full border border-border bg-muted/50 px-3 py-1 font-mono text-xs text-foreground transition-colors hover:border-primary/60 hover:bg-accent"
+                    title={item.label}
+                  >
+                    {item.ref}
+                  </button>
+                ))}
+              </div>
+            </div>
           ) : null}
         </CardContent>
       </Card>

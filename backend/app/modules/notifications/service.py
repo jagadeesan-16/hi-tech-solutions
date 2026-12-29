@@ -183,6 +183,7 @@ async def notify_order_submitted(
         ("Total", format_inr(total_paise)),
         ("Payment", "Google Pay (GPay Only — Pending Verification)"),
         ("Customer", f"{customer_name} ({customer_phone})"),
+        ("Customer Email", customer_email or "Not provided"),
         ("Address", delivery_address),
         ("Notes", notes or ""),
     ]
@@ -190,8 +191,8 @@ async def notify_order_submitted(
         await send_via_google_script(
             settings,
             to=owner_email,
-            subject=f"New Order {order_no} — {format_inr(total_paise)}",
-            title="New Product Order",
+            subject=f"Order Received: {order_no} — {format_inr(total_paise)}",
+            title=f"Order Received — {order_no}",
             intro="A customer placed a confirmed order request on your store.",
             rows=rows,
             footer_note="Review and verify GPay payment inside Admin Console -> Operations.",
@@ -201,13 +202,14 @@ async def notify_order_submitted(
         await send_via_google_script(
             settings,
             to=customer_email,
-            subject=f"Order Received: {order_no} | HI-Tech-IT-Solutions",
-            title="Order Request Confirmed",
-            intro="Thank you for your order! Please pay via Google Pay (GPay) mentioning your order reference.",
+            subject=f"Order Placed: {order_no} | HI-Tech-IT-Solutions",
+            title="Order Placed — Reference Details",
+            intro="Thank you for your order! Save your reference number below to track your order anytime.",
             rows=[
                 ("Order Ref", order_no),
-                ("Product", f"{product_name} x{quantity}"),
+                ("Product", f"{product_name} ({product_sku}) x{quantity}"),
                 ("Total", format_inr(total_paise)),
+                ("Delivery Address", delivery_address),
                 ("Payment Status", "Pending GPay Verification"),
             ],
             footer_note=_track_footer(settings, order_no),
@@ -234,6 +236,7 @@ async def notify_repair_submitted(
         ("Service / Device", f"{label} — {brand} {model}"),
         ("Details", issue_description),
         ("Customer", f"{customer_name} ({customer_phone})"),
+        ("Customer Email", customer_email or "Not provided"),
     ]
     if owner_email:
         await send_via_google_script(
@@ -284,6 +287,7 @@ async def notify_cctv_submitted(
         ("Area", site_city_area),
         ("Address", site_address),
         ("Customer", f"{customer_name} ({customer_phone})"),
+        ("Customer Email", customer_email or "Not provided"),
         ("Notes", notes or ""),
     ]
     if owner_email:

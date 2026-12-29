@@ -33,6 +33,14 @@ services:
         value: product-images
       - key: SUPABASE_SECRET_KEY
         sync: false
+      - key: EMAIL_NOTIFICATIONS_ENABLED
+        value: "false"
+      - key: GOOGLE_SCRIPT_WEBHOOK_URL
+        sync: false
+      - key: GOOGLE_SCRIPT_WEBHOOK_SECRET
+        sync: false
+      - key: NOTIFICATION_OWNER_EMAIL
+        sync: false
       - key: AI_ENABLED
         value: "false"
       - key: LOG_LEVEL

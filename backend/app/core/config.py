@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = Field(default=15.0, ge=1.0, le=120.0)
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=20_971_520)
 
+    # Free email notifications (Google Apps Script Web App — ₹0/month)
+    email_notifications_enabled: bool = False
+    google_script_webhook_url: str | None = None
+    google_script_webhook_secret: SecretStr | None = None
+    notification_owner_email: str | None = None
+
     # AI assistant (disabled by default until Phase 6 eval & safety gates pass)
     ai_enabled: bool = False
     llm_model: str | None = None
@@ -60,7 +66,14 @@ class Settings(BaseSettings):
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
-    @field_validator("database_url", "supabase_secret_key", "llm_api_key", "langsmith_api_key", mode="before")
+    @field_validator(
+        "database_url",
+        "supabase_secret_key",
+        "google_script_webhook_secret",
+        "llm_api_key",
+        "langsmith_api_key",
+        mode="before",
+    )
     @classmethod
     def empty_str_to_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
@@ -68,7 +81,14 @@ class Settings(BaseSettings):
         return value
 
     @field_validator(
-        "supabase_url", "supabase_jwks_url", "supabase_jwt_issuer", "llm_model", "embedding_model", mode="before"
+        "supabase_url",
+        "supabase_jwks_url",
+        "supabase_jwt_issuer",
+        "google_script_webhook_url",
+        "notification_owner_email",
+        "llm_model",
+        "embedding_model",
+        mode="before",
     )
     @classmethod
     def strip_empty_optional_str(cls, value: object) -> object:
@@ -107,6 +127,27 @@ class Settings(BaseSettings):
         # Require Supabase URL & secret key when Supabase Storage backend is selected
         if self.storage_backend == "supabase" and (not self.supabase_url or self.supabase_secret_key is None):
             raise ValueError("SUPABASE_URL and SUPABASE_SECRET_KEY are required when STORAGE_BACKEND=supabase.")
+
+        # Validate Google Apps Script webhook URL (strict SSRF protection)
+        if self.google_script_webhook_url is not None:
+            parsed_hook = urlparse(self.google_script_webhook_url)
+            if (
+                parsed_hook.scheme != "https"
+                or parsed_hook.netloc != "script.google.com"
+                or not parsed_hook.path.startswith("/macros/s/")
+                or not parsed_hook.path.endswith("/exec")
+            ):
+                raise ValueError(
+                    "GOOGLE_SCRIPT_WEBHOOK_URL must be an https://script.google.com/macros/s/.../exec URL."
+                )
+
+        if self.email_notifications_enabled and (
+            not self.google_script_webhook_url or self.google_script_webhook_secret is None
+        ):
+            raise ValueError(
+                "GOOGLE_SCRIPT_WEBHOOK_URL and GOOGLE_SCRIPT_WEBHOOK_SECRET are required "
+                "when EMAIL_NOTIFICATIONS_ENABLED=true."
+            )
 
         # Prevent enabling AI without model configuration
         if self.ai_enabled and not self.llm_model:

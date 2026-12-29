@@ -2,13 +2,17 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
+from app.core.errors import AppError, ErrorCode
 from app.core.logging import request_id_ctx
 from app.modules.auth.deps import get_db_session, require_admin
 from app.modules.auth.service import AuthorizedUser, record_audit_log
+from app.modules.notifications.service import resolve_owner_email, send_via_google_script
 from app.modules.settings.models import BusinessSettings
 from app.modules.settings.schemas import (
     AdminBusinessSettingsResponse,
@@ -139,3 +143,50 @@ async def admin_update_settings(
     await session.commit()
     await session.refresh(row)
     return _to_admin(row)
+
+
+class TestEmailResponse(BaseModel):
+    sent: bool
+    recipient: str
+
+
+@admin_settings_router.post(
+    "/settings/test-email",
+    response_model=TestEmailResponse,
+    summary="Send a test notification email via Google Apps Script (ADMIN only)",
+)
+async def admin_send_test_email(
+    request: Request,
+    admin: Annotated[AuthorizedUser, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TestEmailResponse:
+    settings: Settings = request.app.state.settings
+    if not settings.email_notifications_enabled:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "Email notifications are not enabled yet. Set the Google Apps Script settings on the server first.",
+            status_code=422,
+        )
+    row = await get_or_default_settings(session)
+    recipient = resolve_owner_email(settings, row.email) or admin.email
+    sent = await send_via_google_script(
+        settings,
+        to=recipient,
+        subject="Test Notification | HI-Tech-IT-Solutions",
+        title="Email Notifications Active",
+        intro="Your Google Apps Script email notification webhook is working properly.",
+        rows=[("Triggered By", admin.email), ("Status", "Connected")],
+        footer_note="Orders, repairs, PC builds, exchanges, and CCTV inquiries will now email automatically.",
+    )
+    record_audit_log(
+        session,
+        actor_id=admin.user_id,
+        action="settings.test_email",
+        entity_type="business_settings",
+        entity_id="1",
+        summary=f"Sent test notification email (sent={sent})",
+        metadata={"sent": sent},
+        request_id=request_id_ctx.get(),
+    )
+    await session.commit()
+    return TestEmailResponse(sent=sent, recipient=recipient)

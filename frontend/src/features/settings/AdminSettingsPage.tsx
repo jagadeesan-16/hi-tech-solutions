@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CheckCircle2, Loader2, Save } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Loader2, Mail, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchAdminSettings, updateAdminSettings } from './settings-api'
+import { fetchAdminSettings, sendAdminTestEmail, updateAdminSettings } from './settings-api'
 
 interface SettingsFormState {
   business_name: string
@@ -40,6 +40,19 @@ export function AdminSettingsPage() {
 
   const [form, setForm] = useState<SettingsFormState | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [emailFeedback, setEmailFeedback] = useState<string | null>(null)
+
+  const testEmailMut = useMutation({
+    mutationFn: () => sendAdminTestEmail(),
+    onSuccess: (res) =>
+      setEmailFeedback(
+        res.sent
+          ? `Test email sent to ${res.recipient}. Check your inbox or Spam folder.`
+          : 'Email could not be sent right now. Double-check your Google Apps Script setup and secret.'
+      ),
+    onError: (err) =>
+      setEmailFeedback(err instanceof Error ? err.message : 'Could not send test email.'),
+  })
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -261,6 +274,41 @@ export function AdminSettingsPage() {
               <span>Save Settings</span>
             </Button>
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Email Notifications</CardTitle>
+              <CardDescription>
+                Automatic email alerts for new orders, repairs, PC builds, exchanges, and CCTV inquiries.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm text-muted-foreground">
+                Uses your connected Gmail account (<strong>{form.email || 'set shop email above'}</strong>).
+                {emailFeedback ? (
+                  <p role="status" className="mt-1 text-xs font-medium text-foreground">
+                    {emailFeedback}
+                  </p>
+                ) : null}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={testEmailMut.isPending}
+                onClick={() => {
+                  setEmailFeedback(null)
+                  testEmailMut.mutate()
+                }}
+              >
+                {testEmailMut.isPending ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Mail className="size-4" aria-hidden="true" />
+                )}
+                <span>Send Test Email</span>
+              </Button>
+            </CardContent>
+          </Card>
         </form>
       )}
     </section>

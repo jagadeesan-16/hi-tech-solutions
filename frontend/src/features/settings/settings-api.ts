@@ -46,6 +46,18 @@ export function updateAdminSettings(
   })
 }
 
+export interface TestEmailResult {
+  sent: boolean
+  recipient: string
+}
+
+export function sendAdminTestEmail() {
+  return apiRequest<TestEmailResult>('/admin/settings/test-email', {
+    method: 'POST',
+    authenticated: true,
+  })
+}
+
 export function sanitizeDigits(raw: string | null | undefined): string {
   return (raw ?? '').replace(/\D+/g, '')
 }

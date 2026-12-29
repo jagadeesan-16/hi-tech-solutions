@@ -3,15 +3,26 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import Settings
 from app.core.errors import NotFoundError
 from app.core.logging import request_id_ctx
 from app.modules.auth.deps import get_db_session, require_staff_or_admin
 from app.modules.auth.service import AuthorizedUser
+from app.modules.notifications.service import (
+    notify_cctv_submitted,
+    notify_order_submitted,
+    notify_order_updated,
+    notify_quotation_accepted,
+    notify_quotation_sent,
+    notify_repair_status_updated,
+    notify_repair_submitted,
+    resolve_owner_email,
+)
 from app.modules.services.models import CctvRequest, GuestOrder, Quotation, RepairRequest
 from app.modules.services.schemas import (
     CctvAdminResponse,
@@ -49,6 +60,7 @@ from app.modules.services.service import (
     update_repair_status,
     verify_guest_order_payment,
 )
+from app.modules.settings.router import get_or_default_settings
 
 services_router = APIRouter(tags=["guest-services"])
 staff_services_router = APIRouter(prefix="/staff", tags=["staff-operations"])
@@ -196,6 +208,14 @@ def _to_order_admin(o: GuestOrder) -> GuestOrderAdminResponse:
 # --- Public guest submission routes (mandatory confirmed=True) ---
 
 
+async def _owner_email(request: Request, session: AsyncSession) -> str | None:
+    settings: Settings = request.app.state.settings
+    if not settings.email_notifications_enabled:
+        return None
+    shop = await get_or_default_settings(session)
+    return resolve_owner_email(settings, shop.email)
+
+
 @services_router.post(
     "/repairs",
     response_model=RepairPublicSummary,
@@ -204,9 +224,27 @@ def _to_order_admin(o: GuestOrder) -> GuestOrderAdminResponse:
 )
 async def submit_repair(
     payload: RepairCreateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> RepairPublicSummary:
     repair = await create_repair_request(session, payload)
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_repair_submitted,
+            settings,
+            owner_email=owner,
+            ticket_no=repair.ticket_no,
+            device_type=repair.device_type,
+            brand=repair.brand,
+            model=repair.model,
+            issue_description=repair.issue_description,
+            customer_name=repair.customer_name,
+            customer_phone=repair.customer_phone,
+            customer_email=repair.customer_email,
+        )
     return _to_repair_public(repair)
 
 
@@ -218,9 +256,28 @@ async def submit_repair(
 )
 async def submit_cctv_request(
     payload: CctvCreateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> CctvPublicSummary:
     cctv = await create_cctv_request(session, payload)
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_cctv_submitted,
+            settings,
+            owner_email=owner,
+            reference_no=cctv.reference_no,
+            property_type=cctv.property_type,
+            camera_count=cctv.camera_count,
+            site_city_area=cctv.site_city_area,
+            site_address=cctv.site_address,
+            customer_name=cctv.customer_name,
+            customer_phone=cctv.customer_phone,
+            customer_email=cctv.customer_email,
+            notes=cctv.notes,
+        )
     return _to_cctv_public(cctv)
 
 
@@ -232,9 +289,29 @@ async def submit_cctv_request(
 )
 async def submit_guest_order(
     payload: GuestOrderCreateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> GuestOrderPublicSummary:
     order = await create_guest_order(session, payload)
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_order_submitted,
+            settings,
+            owner_email=owner,
+            order_no=order.order_no,
+            product_name=order.product_name,
+            product_sku=order.product_sku,
+            quantity=order.quantity,
+            total_paise=order.total_paise,
+            customer_name=order.customer_name,
+            customer_phone=order.customer_phone,
+            customer_email=order.customer_email,
+            delivery_address=order.delivery_address,
+            notes=order.notes,
+        )
     return _to_order_public(order)
 
 
@@ -286,6 +363,8 @@ async def track_request(
 async def accept_quotation(
     quotation_id: UUID,
     payload: QuotationAcceptRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> QuotationResponse:
     quote = await accept_quotation_guest(
@@ -294,6 +373,17 @@ async def accept_quotation(
         reference_no=payload.reference_no,
         phone=payload.phone,
     )
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_quotation_accepted,
+            settings,
+            owner_email=owner,
+            reference_no=payload.reference_no.strip().upper(),
+            quote_no=quote.quote_no,
+            total_paise=quote.total_paise,
+        )
     return _to_quote(quote)
 
 
@@ -318,6 +408,8 @@ async def staff_list_repairs(
 async def staff_update_repair_status(
     repair_id: UUID,
     payload: RepairStatusUpdateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     user: Annotated[AuthorizedUser, Depends(require_staff_or_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> RepairAdminResponse:
@@ -330,6 +422,19 @@ async def staff_update_repair_status(
         actor_id=user.user_id,
         request_id=request_id_ctx.get(),
     )
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled and payload.is_public and repair.customer_email:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_repair_status_updated,
+            settings,
+            owner_email=owner,
+            ticket_no=repair.ticket_no,
+            device_label=f"{repair.device_type.replace('_', ' ')} — {repair.brand} {repair.model}",
+            new_status=repair.status,
+            note=payload.note,
+            customer_email=repair.customer_email,
+        )
     return _to_repair_admin(repair)
 
 
@@ -377,6 +482,8 @@ async def staff_update_cctv_status(
 async def staff_create_quotation(
     cctv_id: UUID,
     payload: QuotationCreateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     user: Annotated[AuthorizedUser, Depends(require_staff_or_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> QuotationResponse:
@@ -388,6 +495,20 @@ async def staff_create_quotation(
         actor_id=user.user_id,
         request_id=request_id_ctx.get(),
     )
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled:
+        cctv = (await session.execute(select(CctvRequest).where(CctvRequest.id == cctv_id))).scalar_one_or_none()
+        if cctv is not None and cctv.customer_email:
+            owner = await _owner_email(request, session)
+            background_tasks.add_task(
+                notify_quotation_sent,
+                settings,
+                owner_email=owner,
+                reference_no=cctv.reference_no,
+                quote_no=quote.quote_no,
+                total_paise=quote.total_paise,
+                customer_email=cctv.customer_email,
+            )
     return _to_quote(quote)
 
 
@@ -413,6 +534,8 @@ async def staff_list_orders(
 async def staff_update_order_status(
     order_id: UUID,
     payload: OrderStatusUpdateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     user: Annotated[AuthorizedUser, Depends(require_staff_or_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> GuestOrderAdminResponse:
@@ -423,6 +546,19 @@ async def staff_update_order_status(
         actor_id=user.user_id,
         request_id=request_id_ctx.get(),
     )
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled and order.customer_email:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_order_updated,
+            settings,
+            owner_email=owner,
+            order_no=order.order_no,
+            product_name=order.product_name,
+            order_status=order.status,
+            payment_status=order.payment_status,
+            customer_email=order.customer_email,
+        )
     return _to_order_admin(order)
 
 
@@ -434,6 +570,8 @@ async def staff_update_order_status(
 async def staff_verify_order_payment(
     order_id: UUID,
     payload: OrderPaymentVerifyRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
     user: Annotated[AuthorizedUser, Depends(require_staff_or_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> GuestOrderAdminResponse:
@@ -445,4 +583,17 @@ async def staff_verify_order_payment(
         actor_id=user.user_id,
         request_id=request_id_ctx.get(),
     )
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled and order.customer_email:
+        owner = await _owner_email(request, session)
+        background_tasks.add_task(
+            notify_order_updated,
+            settings,
+            owner_email=owner,
+            order_no=order.order_no,
+            product_name=order.product_name,
+            order_status=order.status,
+            payment_status=order.payment_status,
+            customer_email=order.customer_email,
+        )
     return _to_order_admin(order)

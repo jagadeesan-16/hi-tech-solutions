@@ -27,30 +27,100 @@ const GROUP_META: Record<
   accessories: {
     title: 'Cases, Cables & Chargers',
     subtitle: 'Mobile covers, cables, adapters, chargers, holders, and power accessories.',
-    keywords: ['case', 'cover', 'cable', 'usb', 'charger', 'adapter', 'holder', 'power'],
+    keywords: [
+      'case',
+      'cover',
+      'pouch',
+      'flip',
+      'cable',
+      'usb',
+      'charger',
+      'adapter',
+      'holder',
+      'stand',
+      'mount',
+      'otg',
+      'power bank',
+      'powerbank',
+      'power adapter',
+      'type-c',
+      'type c',
+      'lightning',
+      'supervooc',
+      'fast charge',
+      'turbo',
+      'cord',
+    ],
     emptyMessage: 'No matching cases, cables, or chargers are published yet.',
   },
   'audio-glass': {
     title: 'Audio & Tempered Glass',
-    subtitle: 'Earphones, earbuds, speakers, headphones, and screen protection.',
-    keywords: ['audio', 'earphone', 'earbud', 'headphone', 'neckband', 'speaker', 'glass', 'screen', 'protector', 'tempered'],
+    subtitle: 'Earphones, earbuds, neck bands, speakers, headphones, and screen protection.',
+    keywords: [
+      'audio',
+      'earphone',
+      'earbud',
+      'headphone',
+      'headset',
+      'neckband',
+      'neck band',
+      'boat',
+      'rockers',
+      'airdopes',
+      'tws',
+      'buds',
+      'speaker',
+      'soundbar',
+      'bluetooth',
+      'wired',
+      'aux',
+      'glass',
+      'screen',
+      'screenguard',
+      'protector',
+      'tempered',
+      'hydrogel',
+      'membrane',
+      'camera lens',
+    ],
     emptyMessage: 'No audio gear or tempered glass products are published yet.',
   },
   refurbished: {
     title: 'Refurbished / Seconds Devices',
     subtitle: 'Checked pre-owned phones, laptops, and desktops.',
-    keywords: ['refurb', 'second', 'used', 'pre-owned', 'preowned', 'old phone', 'laptop', 'desktop'],
+    keywords: [
+      'refurb',
+      'second',
+      '2nd',
+      'used',
+      'pre-owned',
+      'preowned',
+      'old phone',
+      'laptop',
+      'desktop',
+      'computer',
+      'macbook',
+      'chromebook',
+      'notebook',
+      'open box',
+    ],
     emptyMessage: 'No refurbished or second-hand devices are listed online yet. Contact us to check current stock.',
   },
 }
 
 const VALID_GROUPS = new Set<ProductGroup>(['accessories', 'audio-glass', 'refurbished'])
+const GROUP_ORDER: ProductGroup[] = ['accessories', 'audio-glass', 'refurbished']
+
+function detectCategoryGroup(name: string, slug: string): ProductGroup | undefined {
+  const hay = `${name} ${slug}`.toLowerCase()
+  return GROUP_ORDER.find((group) => GROUP_META[group].keywords.some((kw) => hay.includes(kw)))
+}
 
 export function ShopPage() {
   const { slug: routeCategory } = useParams()
   const [searchParams] = useSearchParams()
   const rawGroup = searchParams.get('group') as ProductGroup | null
-  const activeGroup: ProductGroup | undefined =
+  const urlGroup: ProductGroup | undefined =
     !routeCategory && rawGroup && VALID_GROUPS.has(rawGroup) ? rawGroup : undefined
 
   const [searchInput, setSearchInput] = useState('')
@@ -63,11 +133,17 @@ export function ShopPage() {
     queryFn: ({ signal }) => fetchPublicCategories(signal),
   })
 
+  const currentCategory = routeCategory
+    ? categoriesQuery.data?.find((c) => c.slug === routeCategory)
+    : undefined
+  const activeGroup: ProductGroup | undefined =
+    urlGroup ?? (currentCategory ? detectCategoryGroup(currentCategory.name, currentCategory.slug) : undefined)
+
   const productsQuery = useQuery({
-    queryKey: ['public-products', { query, category: routeCategory, group: activeGroup, sort, offset }],
+    queryKey: ['public-products', { query, category: routeCategory, group: urlGroup, sort, offset }],
     queryFn: ({ signal }) =>
       fetchPublicProducts(
-        { q: query, category: routeCategory, group: activeGroup, sort, limit: PAGE_SIZE, offset },
+        { q: query, category: routeCategory, group: urlGroup, sort, limit: PAGE_SIZE, offset },
         signal
       ),
   })
@@ -79,7 +155,7 @@ export function ShopPage() {
       })
     : categoriesQuery.data ?? []
 
-  const groupInfo = activeGroup ? GROUP_META[activeGroup] : null
+  const groupInfo = urlGroup ? GROUP_META[urlGroup] : null
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -130,82 +206,102 @@ export function ShopPage() {
         </form>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/shop"
-            onClick={() => setOffset(0)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              !routeCategory && !activeGroup
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            All Products
-          </Link>
-          <Link
-            to="/shop?group=accessories"
-            onClick={() => setOffset(0)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              activeGroup === 'accessories'
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Cases, Cables &amp; Chargers
-          </Link>
-          <Link
-            to="/shop?group=audio-glass"
-            onClick={() => setOffset(0)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              activeGroup === 'audio-glass'
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Audio &amp; Glass
-          </Link>
-          <Link
-            to="/shop?group=refurbished"
-            onClick={() => setOffset(0)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-              activeGroup === 'refurbished'
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Refurbished / Seconds
-          </Link>
-          {visibleCategories.map((cat) => (
+      <div className="mt-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
             <Link
-              key={cat.id}
-              to={`/categories/${cat.slug}`}
+              to="/shop"
               onClick={() => setOffset(0)}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                routeCategory === cat.slug
+                !routeCategory && !activeGroup
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-background text-muted-foreground hover:text-foreground'
               }`}
             >
-              {cat.name}
+              All Products
             </Link>
-          ))}
+            <Link
+              to="/shop?group=accessories"
+              onClick={() => setOffset(0)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                activeGroup === 'accessories'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Cases, Cables &amp; Chargers
+            </Link>
+            <Link
+              to="/shop?group=audio-glass"
+              onClick={() => setOffset(0)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                activeGroup === 'audio-glass'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Audio &amp; Glass
+            </Link>
+            <Link
+              to="/shop?group=refurbished"
+              onClick={() => setOffset(0)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                activeGroup === 'refurbished'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Refurbished / Seconds
+            </Link>
+          </div>
+
+          <select
+            aria-label="Sort products"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as ProductSort)
+              setOffset(0)
+            }}
+            className="h-9 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="newest">Newest</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="name_asc">Name: A–Z</option>
+          </select>
         </div>
 
-        <select
-          aria-label="Sort products"
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value as ProductSort)
-            setOffset(0)
-          }}
-          className="h-9 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <option value="newest">Newest</option>
-          <option value="price_asc">Price: Low to High</option>
-          <option value="price_desc">Price: High to Low</option>
-          <option value="name_asc">Name: A–Z</option>
-        </select>
+        {visibleCategories.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+            {activeGroup ? (
+              <Link
+                to={`/shop?group=${activeGroup}`}
+                onClick={() => setOffset(0)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  !routeCategory
+                    ? 'border-primary/50 bg-accent text-accent-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                All {GROUP_META[activeGroup].title}
+              </Link>
+            ) : null}
+            {visibleCategories.map((cat) => (
+              <Link
+                key={cat.id}
+                to={`/categories/${cat.slug}`}
+                onClick={() => setOffset(0)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  routeCategory === cat.slug
+                    ? 'border-primary/50 bg-accent text-accent-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {cat.name}
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {productsQuery.isLoading ? (

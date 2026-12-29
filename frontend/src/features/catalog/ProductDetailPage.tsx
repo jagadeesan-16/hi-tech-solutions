@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CheckCircle2, Loader2, Package, Smartphone } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, Loader2, Package, ShoppingBag, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -24,6 +24,8 @@ import {
   getAvailabilityMeta,
   resolveImageUrl,
 } from './catalog-api'
+import { addToOrderBag } from './order-bag'
+import { OrderBagDrawer } from './OrderBagDrawer'
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
@@ -41,6 +43,7 @@ export function ProductDetailPage() {
   const [submitting, setSubmitting] = useState(false)
   const [createdOrder, setCreatedOrder] = useState<GuestOrderPublicSummary | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState('')
+  const [addedToBag, setAddedToBag] = useState(false)
 
   const productQuery = useQuery({
     queryKey: ['public-product', slug],
@@ -236,11 +239,38 @@ export function ProductDetailPage() {
 
           {orderStep === 'idle' ? (
             <div className="pt-2">
-              <Button disabled={!canOrder} onClick={startOrder} className="h-10 px-6">
-                {canOrder ? 'Order Now' : 'Out of Stock'}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={!canOrder} onClick={startOrder} className="h-10 px-6">
+                  {canOrder ? 'Order Now' : 'Out of Stock'}
+                </Button>
+                {canOrder ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 px-5"
+                    onClick={() => {
+                      addToOrderBag({
+                        product_id: product.id,
+                        name: product.name,
+                        sku: product.sku,
+                        price_paise: product.price_paise,
+                        image_url: product.images[0]?.url ?? null,
+                      })
+                      setAddedToBag(true)
+                      window.setTimeout(() => setAddedToBag(false), 1500)
+                    }}
+                  >
+                    {addedToBag ? (
+                      <Check className="size-4" aria-hidden="true" />
+                    ) : (
+                      <ShoppingBag className="size-4" aria-hidden="true" />
+                    )}
+                    <span>{addedToBag ? 'Added to Order Bag' : 'Add to Multi-Order'}</span>
+                  </Button>
+                ) : null}
+              </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                You will review and confirm your order details and total before submitting.
+                Order this item now or add multiple products to buy them together with one GPay payment.
               </p>
             </div>
           ) : orderStep === 'done' && createdOrder ? (
@@ -453,6 +483,7 @@ export function ProductDetailPage() {
           )}
         </div>
       </div>
+      <OrderBagDrawer />
     </section>
   )
 }

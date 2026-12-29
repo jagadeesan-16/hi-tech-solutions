@@ -199,6 +199,35 @@ class GuestOrderCreateRequest(BaseModel):
     confirmed: Literal[True]
 
 
+class GuestOrderBatchItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: UUID
+    quantity: int = Field(ge=1, le=50)
+
+
+class GuestOrderBatchCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[GuestOrderBatchItem] = Field(min_length=1, max_length=20)
+    customer_name: str = Field(min_length=2, max_length=120)
+    customer_phone: str = Field(min_length=10, max_length=20)
+    customer_email: EmailStr | None = None
+    delivery_address: str = Field(min_length=8, max_length=1000)
+    notes: str | None = Field(default=None, max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=64)
+    confirmed: Literal[True]
+
+
+class GuestOrderBatchResponse(BaseModel):
+    group_reference_no: str
+    total_paise: int
+    total_quantity: int
+    payment_method: str
+    payment_status: str
+    orders: list["GuestOrderPublicSummary"]
+
+
 class OrderStatusUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

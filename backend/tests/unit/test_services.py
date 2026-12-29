@@ -192,3 +192,47 @@ async def test_verify_payment_blocks_cancelled_order_and_duplicate_utr() -> None
             gpay_utr="DUPUTR123456",
             actor_id=uuid4(),
         )
+
+
+async def test_batch_guest_order_rejects_tampering_and_empty_items() -> None:
+    async with _client_with_mock_db() as client:
+        pid = str(uuid4())
+        # Empty items rejected
+        r_empty = await client.post(
+            "/api/v1/orders/guest/batch",
+            json={
+                "items": [],
+                "customer_name": "Test Customer",
+                "customer_phone": "9876543210",
+                "delivery_address": "123 Main Street, Tiruvannamalai",
+                "confirmed": True,
+            },
+        )
+        assert r_empty.status_code == 422
+
+        # Client-supplied total_paise rejected (extra="forbid")
+        r_tamper = await client.post(
+            "/api/v1/orders/guest/batch",
+            json={
+                "items": [{"product_id": pid, "quantity": 2}],
+                "total_paise": 100,
+                "customer_name": "Test Customer",
+                "customer_phone": "9876543210",
+                "delivery_address": "123 Main Street, Tiruvannamalai",
+                "confirmed": True,
+            },
+        )
+        assert r_tamper.status_code == 422
+
+        # Unconfirmed rejected
+        r_unconf = await client.post(
+            "/api/v1/orders/guest/batch",
+            json={
+                "items": [{"product_id": pid, "quantity": 1}],
+                "customer_name": "Test Customer",
+                "customer_phone": "9876543210",
+                "delivery_address": "123 Main Street, Tiruvannamalai",
+                "confirmed": False,
+            },
+        )
+        assert r_unconf.status_code == 422

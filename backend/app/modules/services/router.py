@@ -15,6 +15,7 @@ from app.modules.auth.deps import get_db_session, require_staff_or_admin
 from app.modules.auth.service import AuthorizedUser
 from app.modules.notifications.service import (
     notify_cctv_submitted,
+    notify_order_batch_submitted,
     notify_order_submitted,
     notify_order_updated,
     notify_quotation_accepted,
@@ -30,6 +31,8 @@ from app.modules.services.schemas import (
     CctvPublicSummary,
     CctvStatusUpdateRequest,
     GuestOrderAdminResponse,
+    GuestOrderBatchCreateRequest,
+    GuestOrderBatchResponse,
     GuestOrderCreateRequest,
     GuestOrderPublicSummary,
     OrderPaymentVerifyRequest,
@@ -49,6 +52,7 @@ from app.modules.services.service import (
     accept_quotation_guest,
     create_cctv_request,
     create_guest_order,
+    create_guest_order_batch,
     create_quotation,
     create_repair_request,
     list_cctv_requests,
@@ -313,6 +317,48 @@ async def submit_guest_order(
             notes=order.notes,
         )
     return _to_order_public(order)
+
+
+@services_router.post(
+    "/orders/guest/batch",
+    response_model=GuestOrderBatchResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit confirmed multi-product guest order (server-calculated totals)",
+)
+async def submit_guest_order_batch(
+    payload: GuestOrderBatchCreateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> GuestOrderBatchResponse:
+    group_ref, orders = await create_guest_order_batch(session, payload)
+    total_paise = sum(o.total_paise for o in orders)
+    total_qty = sum(o.quantity for o in orders)
+    settings: Settings = request.app.state.settings
+    if settings.email_notifications_enabled:
+        owner = await _owner_email(request, session)
+        first = orders[0]
+        background_tasks.add_task(
+            notify_order_batch_submitted,
+            settings,
+            owner_email=owner,
+            group_reference_no=group_ref,
+            lines=[(o.order_no, o.product_name, o.quantity, o.total_paise, o.product_sku) for o in orders],
+            total_paise=total_paise,
+            customer_name=first.customer_name,
+            customer_phone=first.customer_phone,
+            customer_email=first.customer_email,
+            delivery_address=first.delivery_address,
+            notes=payload.notes,
+        )
+    return GuestOrderBatchResponse(
+        group_reference_no=group_ref,
+        total_paise=total_paise,
+        total_quantity=total_qty,
+        payment_method="GPAY",
+        payment_status="PENDING_VERIFICATION",
+        orders=[_to_order_public(o) for o in orders],
+    )
 
 
 @services_router.post(

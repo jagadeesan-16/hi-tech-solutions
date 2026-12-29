@@ -171,6 +171,28 @@ export function submitGuestOrder(body: {
   return apiRequest<GuestOrderPublicSummary>('/orders/guest', { method: 'POST', body })
 }
 
+export interface GuestOrderBatchResponse {
+  group_reference_no: string
+  total_paise: number
+  total_quantity: number
+  payment_method: string
+  payment_status: string
+  orders: GuestOrderPublicSummary[]
+}
+
+export function submitGuestOrderBatch(body: {
+  items: Array<{ product_id: string; quantity: number }>
+  customer_name: string
+  customer_phone: string
+  customer_email: string | null
+  delivery_address: string
+  notes: string | null
+  idempotency_key: string
+  confirmed: true
+}) {
+  return apiRequest<GuestOrderBatchResponse>('/orders/guest/batch', { method: 'POST', body })
+}
+
 export function trackGuestRequest(body: { reference_no: string; phone: string }) {
   return apiRequest<TrackSummary>('/track', { method: 'POST', body })
 }

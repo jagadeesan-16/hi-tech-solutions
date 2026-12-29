@@ -217,6 +217,65 @@ async def notify_order_submitted(
         )
 
 
+async def notify_order_batch_submitted(
+    settings: Settings,
+    *,
+    owner_email: str | None,
+    group_reference_no: str,
+    lines: list[tuple[str, str, int, int, str]],  # (order_no, product_name, qty, total_paise, sku)
+    total_paise: int,
+    customer_name: str,
+    customer_phone: str,
+    customer_email: str | None,
+    delivery_address: str,
+    notes: str | None,
+) -> None:
+    item_count = len(lines)
+    summary_rows: list[tuple[str, str]] = [
+        ("Batch Ref", group_reference_no),
+        ("Items Count", str(item_count)),
+        ("Combined Total", format_inr(total_paise)),
+    ]
+    for order_no, name, qty, line_paise, sku in lines:
+        summary_rows.append((order_no, f"{name} ({sku}) x{qty} — {format_inr(line_paise)}"))
+
+    if owner_email:
+        admin_rows = [
+            *summary_rows,
+            ("Payment", "Google Pay (GPay Only — Awaiting Confirmation)"),
+            ("Customer", f"{customer_name} ({customer_phone})"),
+            ("Customer Email", customer_email or "Not provided"),
+            ("Address", delivery_address),
+            ("Notes", notes or ""),
+        ]
+        await send_via_google_script(
+            settings,
+            to=owner_email,
+            subject=f"Order Received: {group_reference_no} ({item_count} items) — {format_inr(total_paise)}",
+            title=f"Order Received — {group_reference_no}",
+            intro="A customer placed a confirmed multi-product order on your store.",
+            rows=admin_rows,
+            footer_note="Review items and verify GPay payment inside Admin Console -> Operations.",
+        )
+
+    if customer_email:
+        first_ref = lines[0][0] if lines else group_reference_no
+        customer_rows = [
+            *summary_rows,
+            ("Delivery Address", delivery_address),
+            ("Payment Status", "Awaiting GPay Confirmation"),
+        ]
+        await send_via_google_script(
+            settings,
+            to=customer_email,
+            subject=f"Order Placed: {group_reference_no} ({item_count} items) | HI-Tech-IT-Solutions",
+            title="Order Placed — Reference Details",
+            intro="Thank you for your order! Save your item reference numbers below to track status anytime.",
+            rows=customer_rows,
+            footer_note=_track_footer(settings, first_ref),
+        )
+
+
 async def notify_repair_submitted(
     settings: Settings,
     *,

@@ -65,7 +65,7 @@ def classify_rate_limit(method: str, path: str) -> tuple[str, int] | None:
     if method == "POST" and path == "/api/v1/track":
         return "track", 15
     if method == "POST" and (
-        path in {"/api/v1/repairs", "/api/v1/cctv-requests", "/api/v1/orders/guest"}
+        path in {"/api/v1/repairs", "/api/v1/cctv-requests", "/api/v1/orders/guest", "/api/v1/orders/guest/batch"}
         or (path.startswith("/api/v1/quotations/") and path.endswith("/accept"))
     ):
         return "guest_submit", 10

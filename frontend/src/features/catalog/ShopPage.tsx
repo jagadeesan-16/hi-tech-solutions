@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Package, Search } from 'lucide-react'
+import { Check, Package, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -17,6 +17,8 @@ import {
   type ProductGroup,
   type ProductSort,
 } from './catalog-api'
+import { addToOrderBag } from './order-bag'
+import { OrderBagDrawer } from './OrderBagDrawer'
 
 const PAGE_SIZE = 12
 
@@ -127,6 +129,7 @@ export function ShopPage() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ProductSort>('newest')
   const [offset, setOffset] = useState(0)
+  const [addedId, setAddedId] = useState<string | null>(null)
 
   const categoriesQuery = useQuery({
     queryKey: ['public-categories'],
@@ -408,11 +411,46 @@ export function ShopPage() {
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-base font-bold text-foreground">
-                          {formatPriceINR(product.price_paise)}
-                        </span>
-                        <Badge variant={badge.variant}>{badge.label}</Badge>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-base font-bold text-foreground">
+                            {formatPriceINR(product.price_paise)}
+                          </span>
+                          <Badge variant={badge.variant}>{badge.label}</Badge>
+                        </div>
+                        {product.availability !== 'out_of_stock' ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              addToOrderBag({
+                                product_id: product.id,
+                                name: product.name,
+                                sku: product.sku,
+                                price_paise: product.price_paise,
+                                image_url: primaryImage?.url ?? null,
+                              })
+                              setAddedId(product.id)
+                              window.setTimeout(() => {
+                                setAddedId((prev) => (prev === product.id ? null : prev))
+                              }, 1400)
+                            }}
+                            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-accent/60 px-3 text-xs font-semibold text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                          >
+                            {addedId === product.id ? (
+                              <>
+                                <Check className="size-3.5" aria-hidden="true" />
+                                <span>Added</span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="size-3.5" aria-hidden="true" />
+                                <span>Add to Order</span>
+                              </>
+                            )}
+                          </button>
+                        ) : null}
                       </div>
                     </CardContent>
                   </Card>
@@ -448,6 +486,7 @@ export function ShopPage() {
           ) : null}
         </>
       )}
+      <OrderBagDrawer />
     </section>
   )
 }

@@ -24,6 +24,7 @@ from app.modules.services.models import (
 )
 from app.modules.services.schemas import (
     CctvCreateRequest,
+    GuestOrderBatchCreateRequest,
     GuestOrderCreateRequest,
     QuotationLineItem,
     RepairCreateRequest,
@@ -463,6 +464,142 @@ async def create_guest_order(session: AsyncSession, payload: GuestOrderCreateReq
         raise ConflictError("Order request conflicted with a concurrent submission. Please retry.") from None
     await session.refresh(order)
     return order
+
+
+async def create_guest_order_batch(
+    session: AsyncSession,
+    payload: GuestOrderBatchCreateRequest,
+) -> tuple[str, list[GuestOrder]]:
+    """Atomically place a multi-product guest order with server-calculated totals.
+
+    Locks all requested product rows in sorted UUID order to avoid deadlocks and
+    stores one guest_orders row per product sharing the same batch prefix reference.
+    """
+    # Merge duplicate product IDs cleanly and enforce max 50 units per product.
+    merged_qty: dict[UUID, int] = {}
+    for item in payload.items:
+        new_qty = merged_qty.get(item.product_id, 0) + item.quantity
+        if new_qty > 50:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "Maximum quantity per product is 50.",
+                status_code=422,
+            )
+        merged_qty[item.product_id] = new_qty
+
+    if payload.idempotency_key:
+        first_key = f"{payload.idempotency_key}:1"
+        existing_first = (
+            await session.execute(select(GuestOrder).where(GuestOrder.idempotency_key == first_key))
+        ).scalar_one_or_none()
+        if existing_first is not None:
+            group_ref = existing_first.order_no.rsplit("-", 1)[0]
+            all_existing = list(
+                (
+                    await session.execute(
+                        select(GuestOrder)
+                        .where(GuestOrder.order_no.like(f"{group_ref}-%"))
+                        .order_by(GuestOrder.order_no.asc())
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            return group_ref, all_existing
+
+    sorted_ids = sorted(merged_qty.keys(), key=str)
+    products_stmt = (
+        select(Product)
+        .where(
+            Product.id.in_(sorted_ids),
+            Product.is_published.is_(True),
+            Product.is_archived.is_(False),
+        )
+        .order_by(Product.id.asc())
+        .with_for_update()
+    )
+    products = {p.id: p for p in (await session.execute(products_stmt)).scalars().all()}
+    if len(products) != len(sorted_ids):
+        raise NotFoundError("One or more selected products are unavailable.")
+
+    batch_ref = generate_reference("ORD")
+    normalized_phone = normalize_phone(payload.customer_phone)
+    clean_name = payload.customer_name.strip()
+    clean_email = str(payload.customer_email).lower() if payload.customer_email else None
+    clean_address = payload.delivery_address.strip()
+    raw_note = payload.notes.strip() if payload.notes and payload.notes.strip() else ""
+    batch_note = f"[Batch {batch_ref}] {raw_note}".strip() if len(sorted_ids) > 1 else (raw_note or None)
+    now = datetime.now(UTC)
+
+    created_orders: list[GuestOrder] = []
+    for idx, product_id in enumerate(sorted_ids, start=1):
+        product = products[product_id]
+        qty = merged_qty[product_id]
+        if product.track_inventory:
+            available = product.stock_quantity - product.reserved_quantity
+            if available < qty:
+                await session.rollback()
+                raise ConflictError(f"Insufficient stock available for '{product.name}'.")
+            product.reserved_quantity += qty
+            session.add(
+                InventoryMovement(
+                    product_id=product.id,
+                    delta_quantity=-qty,
+                    quantity_after=max(0, product.stock_quantity - product.reserved_quantity),
+                    reason=f"Reserved for confirmed multi-item order {batch_ref}",
+                    actor_id=None,
+                )
+            )
+
+        unit_price = product.price_paise
+        line_total = unit_price * qty
+        order_no = batch_ref if len(sorted_ids) == 1 else f"{batch_ref}-{idx}"
+        idem_key = f"{payload.idempotency_key}:{idx}" if payload.idempotency_key else None
+
+        order = GuestOrder(
+            order_no=order_no,
+            product_id=product.id,
+            product_name=product.name,
+            product_sku=product.sku,
+            unit_price_paise=unit_price,
+            quantity=qty,
+            total_paise=line_total,
+            customer_name=clean_name,
+            customer_phone=normalized_phone,
+            customer_email=clean_email,
+            delivery_address=clean_address,
+            notes=batch_note,
+            status="PENDING",
+            payment_method="GPAY",
+            payment_status="PENDING_VERIFICATION",
+            idempotency_key=idem_key,
+            confirmed_at=now,
+        )
+        session.add(order)
+        created_orders.append(order)
+
+    await session.flush()
+    combined_total = sum(o.total_paise for o in created_orders)
+    enqueue_outbox(
+        session,
+        event_type="order.batch_submitted",
+        aggregate_type="guest_order_batch",
+        aggregate_id=batch_ref,
+        payload={
+            "group_reference_no": batch_ref,
+            "item_count": len(created_orders),
+            "total_paise": combined_total,
+        },
+    )
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise ConflictError("Order request conflicted with a concurrent submission. Please retry.") from None
+
+    for order in created_orders:
+        await session.refresh(order)
+    return batch_ref, created_orders
 
 
 async def list_guest_orders(session: AsyncSession, *, limit: int = 50, offset: int = 0) -> list[GuestOrder]:
